@@ -3,15 +3,12 @@ package com.hmg.ipmap.ipmapping;
 import com.hmg.ipmap.cache.event.CacheEntityListener;
 import com.hmg.ipmap.common.CachedEntity;
 import com.hmg.ipmap.common.entity.AuditableEntity;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.util.DateUtil;
 import io.hypersistence.utils.hibernate.type.range.PostgreSQLRangeType;
 import io.hypersistence.utils.hibernate.type.range.Range;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -61,14 +58,8 @@ public class IpSpanEntity extends AuditableEntity implements CachedEntity {
     @JoinColumn(name = "ip_mapping_id")
     private IpMappingEntity ipMapping;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "scope")
-    private Scope scope;
-
     @Column(columnDefinition = "TIMESTAMP")
     private Instant createdAt;
-
-    @Column Long userId;
 
     @Column(columnDefinition = "TIMESTAMP")
     private Instant validPeriod;

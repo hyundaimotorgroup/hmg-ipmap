@@ -10,7 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.ingestion.file.job.error.ErrorCollector;
 import com.hmg.ipmap.ingestion.file.job.model.IpBlock;
@@ -68,7 +67,6 @@ class IpBlockIngestionServiceTest {
     private static final Long GEONAME_FRANCE = 2988389L;
     private static final Long GEONAME_UNKNOWN = 9999999L;
 
-    private UserEntity executor;
     private LocationEntity location;
 
     @BeforeEach
@@ -76,7 +74,7 @@ class IpBlockIngestionServiceTest {
         ErrorCollector.startChunk();
         ReflectionTestUtils.setField(ipBlockIngestionService, "ipChunkSize", 100);
 
-        executor = new UserEntity();
+        UserEntity executor = new UserEntity();
         executor.setId(1L);
         executor.setUserType(UserType.ADMIN);
 
@@ -144,8 +142,6 @@ class IpBlockIngestionServiceTest {
         IpMappingEntity saved = ipMappingCaptor.getValue().getFirst();
         assertThat(saved.getIpNotation()).isEqualTo("1.0.0.0/24");
         assertThat(saved.getNotationType()).isEqualTo(NotationType.CIDR);
-        assertThat(saved.getScope()).isEqualTo(Scope.GLOBAL);
-        assertThat(saved.getUser()).isEqualTo(executor);
         assertThat(saved.getLocation()).isEqualTo(location);
         assertThat(saved.getRegisteredCountryGeonameId()).isEqualTo(6252001L);
         assertThat(saved.getRepresentedCountryGeonameId()).isEqualTo(1861060L);

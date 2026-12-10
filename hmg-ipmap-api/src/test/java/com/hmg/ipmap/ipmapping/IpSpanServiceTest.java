@@ -13,7 +13,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.config.IpSpanProperties;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ipnotation.IpArray;
 import com.hmg.ipmap.ipnotation.IpNotationFactory;
 import com.hmg.ipmap.ipnotation.IpSingle;
@@ -51,11 +50,9 @@ class IpSpanServiceTest {
         IpMappingEntity m = mock(IpMappingEntity.class);
         lenient().when(m.getIpNotation()).thenReturn(notation);
         lenient().when(m.getNotationType()).thenReturn(type);
-        lenient().when(m.getScope()).thenReturn(Scope.GLOBAL);
         lenient().when(m.getCreatedAt()).thenReturn(createdAt);
         UserEntity user = mock(UserEntity.class);
         lenient().when(user.getId()).thenReturn(userId);
-        lenient().when(m.getUser()).thenReturn(user);
         return m;
     }
 
@@ -88,9 +85,7 @@ class IpSpanServiceTest {
         IpSpanEntity e1 = new IpSpanEntity(mapping);
         e1.setIpLower(10L);
         e1.setIpUpper(10L);
-        e1.setScope(Scope.GLOBAL);
         e1.setCreatedAt(mapping.getCreatedAt());
-        e1.setUserId(42L);
 
         doReturn(List.of(e1)).when(spyService).parseNotationToIpSpanList(mapping);
 
@@ -104,9 +99,7 @@ class IpSpanServiceTest {
         assertThat(saved).hasSize(1);
         assertThat(saved.getFirst().getIpLower()).isEqualTo(10L);
         assertThat(saved.getFirst().getIpUpper()).isEqualTo(10L);
-        assertThat(saved.getFirst().getScope()).isEqualTo(Scope.GLOBAL);
         assertThat(saved.getFirst().getCreatedAt()).isEqualTo(mapping.getCreatedAt());
-        assertThat(saved.getFirst().getUserId()).isEqualTo(42L);
     }
 
     @Test
@@ -128,12 +121,7 @@ class IpSpanServiceTest {
         assertThat(out).extracting(IpSpanEntity::getIpLower).containsExactly(111L, 222L, 333L);
         assertThat(out).extracting(IpSpanEntity::getIpUpper).containsExactly(111L, 222L, 333L);
         assertThat(out)
-                .allSatisfy(
-                        e -> {
-                            assertThat(e.getScope()).isEqualTo(Scope.GLOBAL);
-                            assertThat(e.getCreatedAt()).isEqualTo(mapping.getCreatedAt());
-                            assertThat(e.getUserId()).isEqualTo(7L);
-                        });
+                .allSatisfy(e -> assertThat(e.getCreatedAt()).isEqualTo(mapping.getCreatedAt()));
 
         verify(ipNotationFactory).createIpArray("1.1.1.1,2.2.2.2");
     }
@@ -157,9 +145,7 @@ class IpSpanServiceTest {
         IpSpanEntity e = out.getFirst();
         assertThat(e.getIpLower()).isEqualTo(0x0A000001L);
         assertThat(e.getIpUpper()).isEqualTo(0x0A000001L);
-        assertThat(e.getScope()).isEqualTo(Scope.GLOBAL);
         assertThat(e.getCreatedAt()).isEqualTo(mapping.getCreatedAt());
-        assertThat(e.getUserId()).isEqualTo(99L);
 
         verify(ipNotationFactory).createIpSingle("10.0.0.1");
     }
@@ -184,12 +170,7 @@ class IpSpanServiceTest {
         assertThat(out).extracting(IpSpanEntity::getIpLower).containsExactly(1000L, 2000L);
         assertThat(out).extracting(IpSpanEntity::getIpUpper).containsExactly(1003L, 2005L);
         assertThat(out)
-                .allSatisfy(
-                        e -> {
-                            assertThat(e.getScope()).isEqualTo(Scope.GLOBAL);
-                            assertThat(e.getCreatedAt()).isEqualTo(mapping.getCreatedAt());
-                            assertThat(e.getUserId()).isEqualTo(123L);
-                        });
+                .allSatisfy(e -> assertThat(e.getCreatedAt()).isEqualTo(mapping.getCreatedAt()));
 
         verify(ipNotationFactory).createIpSpans("10.0.0.0/30", SUBNET_PREFIX_LENGTH);
     }

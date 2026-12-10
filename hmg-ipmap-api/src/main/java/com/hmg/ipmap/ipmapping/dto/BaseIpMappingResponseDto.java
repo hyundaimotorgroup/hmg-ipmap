@@ -1,7 +1,6 @@
 package com.hmg.ipmap.ipmapping.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.location.dto.BaseLocationResponseDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -19,9 +18,6 @@ public abstract class BaseIpMappingResponseDto {
 
     @Schema(description = "The ip mapping id", example = "123")
     private Long id;
-
-    @Schema(description = "The scope of the ip mapping", example = "GLOBAL")
-    private Scope scope;
 
     @Schema(description = "The ip notation of the ip mapping", example = "192.0.2.0/24")
     private String ipNotation;

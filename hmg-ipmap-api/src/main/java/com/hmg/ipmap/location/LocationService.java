@@ -8,7 +8,6 @@ import com.hmg.ipmap.location.dto.LocationResponseDto;
 import com.hmg.ipmap.location.enums.LocationLevel;
 import com.hmg.ipmap.location.exception.LocationAlreadyExistException;
 import com.hmg.ipmap.location.exception.LocationNotFoundException;
-import com.hmg.ipmap.user.UserEntity;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,8 +25,8 @@ public interface LocationService {
             LocationEntity locationEntity, List<LocationNameEntity> locationNameEntities);
 
     /**
-     * Deletes the location with the given id and its localised names, enforcing ownership and
-     * preventing deletion of locations referenced by IP mappings or child locations.
+     * Deletes the location with the given id and its localised names, preventing deletion of
+     * locations referenced by IP mappings or child locations.
      *
      * @param id the id of the location to delete
      * @throws LocationNotFoundException if no location exists with that id
@@ -69,14 +68,6 @@ public interface LocationService {
     Map<String, LocationDto> findById(Long id);
 
     /**
-     * Loads all root-level locations (those without a parent) and returns each with its full
-     * descendant hierarchy.
-     *
-     * @return list of {@link LocationResponseDto} objects, one per root location
-     */
-    List<LocationResponseDto> findAll();
-
-    /**
      * Returns a paginated list of all location records.
      *
      * @param req pagination parameters; default values are applied when {@code null}
@@ -85,65 +76,37 @@ public interface LocationService {
     PaginationResponse<LocationDto> searchWithPagination(PaginationRequest req);
 
     /**
-     * Creates the location hierarchy described in the request for the authenticated user.
+     * Creates the location hierarchy described in the request in the shared dataset.
      *
      * @param allLocationMap the resolved location hierarchy to create
      * @return a {@link LocationResponseDto} containing the persisted hierarchy
-     * @throws com.hmg.ipmap.common.exception.NotFoundException if the authenticated user cannot be
-     *     resolved
      */
     Map<LocationLevel, LocationDto> create(Map<LocationLevel, LocationDto> allLocationMap);
 
     /**
-     * Creates or retrieves the location hierarchy described in the request for the given user.
+     * Creates or retrieves the location hierarchy described in the request in the shared dataset.
      *
      * <p>If all supplied locations are unchanged relative to stored records the existing hierarchy
      * is returned without additional writes. If only a geoname id is supplied, the existing record
      * is returned directly.
      *
-     * @param user the user under whose account the locations are created
      * @param allLocationMap the resolved location hierarchy to create or look up
      * @param isFromLocationRequest {@code true} when the call originates from the location endpoint
      * @return a {@link LocationResponseDto} containing the resolved or persisted hierarchy
      */
     Map<LocationLevel, LocationDto> createLocation(
-            UserEntity user,
-            Map<LocationLevel, LocationDto> allLocationMap,
-            boolean isFromLocationRequest);
+            Map<LocationLevel, LocationDto> allLocationMap, boolean isFromLocationRequest);
 
-    /**
-     * Resolves a single location by geoname id using a user-type-aware fallback strategy.
-     *
-     * <p>SUB_CLIENT users cascade through their own records → parent user → GLOBAL scope; CLIENT
-     * users cascade through their own records → GLOBAL scope; other types query only the current
-     * user.
-     *
-     * @param geonameId the GeoNames identifier to look up
-     * @param currentUser the authenticated user driving the fallback logic
-     * @return an {@link Optional} containing the resolved entity, or empty if not found
-     */
-    Optional<LocationEntity> findLocationWithFallback(Long geonameId, UserEntity currentUser);
+    Optional<LocationEntity> findLocationByGeonameId(Long geonameId);
 
     /**
      * Checks whether the given location DTO matches the currently stored record.
      *
      * @param locationDto the candidate location DTO; returns {@code true} if {@code null}
-     * @param isFromLocationRequest {@code true} when the DTO originates from a direct location
-     *     request rather than an IP mapping request
      * @return {@code true} if the stored record matches the DTO (ignoring id), {@code false}
      *     otherwise
      */
-    boolean isLocationUnchanged(LocationDto locationDto, boolean isFromLocationRequest);
-
-    /**
-     * Resolves multiple locations by geoname id using a user-type-aware fallback strategy.
-     *
-     * @param geonameIds the list of GeoNames identifiers to look up
-     * @param currentUser the authenticated user driving the fallback logic
-     * @return list of matching {@link LocationEntity} objects; may be empty
-     */
-    List<LocationEntity> findLocationByGeonameIdsWithFallback(
-            List<Long> geonameIds, UserEntity currentUser);
+    boolean isLocationUnchanged(LocationDto locationDto);
 
     /**
      * Updates the location with the given id, replacing its attributes, geoname id, location code,

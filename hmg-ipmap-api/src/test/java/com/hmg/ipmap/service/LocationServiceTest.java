@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.context.UserContext;
 import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.common.pagination.PaginationRequest;
 import com.hmg.ipmap.common.pagination.PaginationResponse;
@@ -29,7 +28,6 @@ import com.hmg.ipmap.location.enums.LocationLevel;
 import com.hmg.ipmap.location.exception.LocationAlreadyExistException;
 import com.hmg.ipmap.location.exception.LocationNotFoundException;
 import com.hmg.ipmap.user.UserEntity;
-import com.hmg.ipmap.user.UserRepository;
 import com.hmg.ipmap.user.UserService;
 import java.util.Collections;
 import java.util.List;
@@ -52,7 +50,6 @@ class LocationServiceTest {
     @Mock private LocationRepository locationRepository;
     @Mock private LocationMapper locationMapper;
     @Mock private LocationNameRepository locationNameRepository;
-    @Mock private UserRepository userRepository;
     @Mock private IpMappingRepository ipMappingRepository;
 
     @Mock
@@ -73,8 +70,7 @@ class LocationServiceTest {
         user.setId(1L);
         user.setUserType(UserType.ADMIN);
 
-        UserContextHolder.set(
-                new UserContext(1L, "user", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null));
+        UserContextHolder.set(new UserContext(1L, "user", UserType.ADMIN, null));
     }
 
     @AfterEach
@@ -92,7 +88,6 @@ class LocationServiceTest {
         void success_deleteLocation() {
             LocationEntity entity = new LocationEntity();
             entity.setId(10L);
-            entity.setUser(user);
 
             when(locationRepository.findById(10L)).thenReturn(Optional.of(entity));
             when(locationRepository.findLocationParentAndChildren(10L)).thenReturn(List.of(entity));
@@ -109,7 +104,6 @@ class LocationServiceTest {
         void deleteLocation_usedByIpMapping_throwsException() {
             LocationEntity entity = new LocationEntity();
             entity.setId(10L);
-            entity.setUser(user);
 
             when(locationRepository.findById(10L)).thenReturn(Optional.of(entity));
             when(locationRepository.findLocationParentAndChildren(10L)).thenReturn(List.of(entity));
@@ -187,10 +181,10 @@ class LocationServiceTest {
 
         @Test
         void admin_directLookup() {
-            when(locationRepository.findLocationByGeonameIdAndUserId(100L, 1L))
+            when(locationRepository.findLocationByGeonameId(100L))
                     .thenReturn(Optional.of(new LocationEntity()));
 
-            Optional<LocationEntity> result = service.findLocationWithFallback(100L, user);
+            Optional<LocationEntity> result = service.findLocationByGeonameId(100L);
 
             assertThat(result).isPresent();
         }
@@ -199,12 +193,11 @@ class LocationServiceTest {
         void client_fallbackToGlobal() {
             user.setUserType(UserType.CLIENT);
 
-            when(locationRepository.findLocationByGeonameIdAndUserId(any(), any()))
-                    .thenReturn(Optional.empty());
-            when(locationRepository.findLocationByGeonameIdAndScope(100L, Scope.GLOBAL))
+            when(locationRepository.findLocationByGeonameId(any())).thenReturn(Optional.empty());
+            when(locationRepository.findLocationByGeonameId(100L))
                     .thenReturn(Optional.of(new LocationEntity()));
 
-            Optional<LocationEntity> result = service.findLocationWithFallback(100L, user);
+            Optional<LocationEntity> result = service.findLocationByGeonameId(100L);
 
             assertThat(result).isPresent();
         }
@@ -230,15 +223,12 @@ class LocationServiceTest {
             req.setContinent(continent);
             req.setCity(city);
 
-            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-
             // continent exists
-            when(locationRepository.findLocationByGeonameIdAndUserId(1L, 1L))
+            when(locationRepository.findLocationByGeonameId(1L))
                     .thenReturn(Optional.of(new LocationEntity()));
 
             // city not found yet
-            when(locationRepository.findLocationByGeonameIdAndUserId(123L, 1L))
-                    .thenReturn(Optional.empty());
+            when(locationRepository.findLocationByGeonameId(123L)).thenReturn(Optional.empty());
 
             // dto → entity mapper
             when(locationMapper.dtoToEntity(any(LocationDto.class)))

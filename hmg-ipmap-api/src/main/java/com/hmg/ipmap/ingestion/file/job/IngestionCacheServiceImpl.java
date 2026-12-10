@@ -1,6 +1,5 @@
 package com.hmg.ipmap.ingestion.file.job;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ingestion.file.job.model.BaseLocation;
 import com.hmg.ipmap.ingestion.file.job.model.IpBlock;
 import com.hmg.ipmap.ipmapping.IpMappingEntity;
@@ -58,8 +57,7 @@ public class IngestionCacheServiceImpl implements IngestionCacheService {
 
         Set<Long> missing = ipBlockStepCache.getMissingGeonameIds(geonamesId);
         if (!missing.isEmpty()) {
-            List<LocationEntity> loaded =
-                    locationRepository.findByScopeEqualsAndGeonameIdIn(Scope.GLOBAL, missing);
+            List<LocationEntity> loaded = locationRepository.findLocationByGeonameIdIn(missing);
             loaded.forEach(
                     location -> {
                         if (location.getGeonameId() != null) {
@@ -94,14 +92,12 @@ public class IngestionCacheServiceImpl implements IngestionCacheService {
 
     private void loadLocationCache(LocationProcessingContext<? extends BaseLocation> context) {
         List<LocationEntity> locations =
-                locationRepository.findByScopeEqualsAndLocationCodeIn(
-                        Scope.GLOBAL, context.getIsoCodesFromLocation());
+                locationRepository.findByLocationCodeIn(context.getIsoCodesFromLocation());
 
         Set<Long> geonameIds = context.getGeonameIdsFromLocation();
-        List<LocationEntity> byScopeEqualsAndGeonameIdIn =
-                locationRepository.findByScopeEqualsAndGeonameIdIn(Scope.GLOBAL, geonameIds);
+        List<LocationEntity> byGeonameId = locationRepository.findLocationByGeonameIdIn(geonameIds);
 
-        locations.addAll(byScopeEqualsAndGeonameIdIn);
+        locations.addAll(byGeonameId);
 
         locations.forEach(
                 location ->

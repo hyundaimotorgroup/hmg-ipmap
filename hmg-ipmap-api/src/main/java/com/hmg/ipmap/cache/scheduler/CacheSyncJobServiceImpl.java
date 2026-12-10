@@ -25,7 +25,7 @@ public class CacheSyncJobServiceImpl implements CacheSyncJobService {
     @Override
     public List<CacheSyncJobEntity> fetchAndMarkJobsAsProcessing() {
         List<CacheSyncJobEntity> pendingJobs =
-                cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+                cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, PageRequest.of(0, batchSize));
 
         if (pendingJobs.isEmpty()) {

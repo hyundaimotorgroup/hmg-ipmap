@@ -68,8 +68,7 @@ public class BatchJobEventSubscriber {
 
                     // Provide a minimal UserContext so batch writers can resolve userId.
                     // UserContextTaskDecorator captures and propagates it to the async thread.
-                    UserContextHolder.set(
-                            new UserContext(userId, null, null, null, null, null, null));
+                    UserContextHolder.set(new UserContext(userId, null, null, null));
                     try {
                         asyncJobRunner.run(jobId, userId);
                     } finally {

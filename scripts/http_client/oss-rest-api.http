@@ -43,25 +43,209 @@ GET {{api}}/file-imports/{{jobId}}
 X-HMGIPMAP-APIKEY: {{apiKey}}
 Content-Type: application/json
 
-### get job status by file type
-GET {{api}}/file-imports/{{jobId}}/city-zip
+### get job status by file type. file type : location-zip and ip-block-zip
+GET {{api}}/file-imports/{{jobId}}/ip-block-zip
 X-HMGIPMAP-APIKEY: {{apiKey}}
 Content-Type: application/json
 
-### get all user
-GET {{api}}/users
+### list users
+GET {{api}}/users?page=0&size=20
 X-HMGIPMAP-APIKEY: {{apiKey}}
 Content-Type: application/json
 
-### get all location
-GET {{api}}/locations
+### get user
+GET {{api}}/users/{{userId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+### create user (CLIENT account)
+POST {{api}}/users
 X-HMGIPMAP-APIKEY: {{apiKey}}
 Content-Type: application/json
 
-### get all ip mapping location
-GET {{api}}/ip-mappings
+{
+  "name": "client-test",
+  "response_template": "DEFAULT"
+}
+
+### update user
+PUT {{api}}/users/{{userId}}
 X-HMGIPMAP-APIKEY: {{apiKey}}
 Content-Type: application/json
+
+{
+  "name": "client-updated",
+  "response_template": "DEFAULT"
+}
+
+### delete user
+DELETE {{api}}/users/{{userId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+
+### list locations
+GET {{api}}/locations?page=0&size=20
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+### get location hierarchy
+GET {{api}}/locations/{{locationId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+### create location hierarchy (default provider)
+POST {{api}}/locations
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+{
+  "continent": {
+    "location_code": "AS",
+    "geoname_id": 6255147,
+    "attributes": {
+      "is_in_european_union": false
+    },
+    "names": {
+      "en": "Asia"
+    }
+  },
+  "country": {
+    "location_code": "TH",
+    "geoname_id": 1605651,
+    "attributes": {
+      "is_in_european_union": false
+    },
+    "names": {
+      "en": "Thailand"
+    }
+  },
+  "region": {
+    "location_code": "TH-CM",
+    "geoname_id": 1153670,
+    "attributes": {},
+    "names": {
+      "en": "Chiang Mai Province"
+    }
+  },
+  "city": {
+    "location_code": "CM",
+    "geoname_id": 1153671,
+    "attributes": {
+      "time_zone": "Asia/Bangkok"
+    },
+    "names": {
+      "en": "Chiang Mai City"
+    }
+  }
+}
+
+### update one location (use the city ID returned by create)
+PUT {{api}}/locations/{{locationId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+{
+  "location_code": "SEOUL",
+  "geoname_id": 1835847,
+  "attributes": {
+    "time_zone": "Asia/Seoul"
+  },
+  "names": {
+    "en": "Seoul City",
+    "ko": "서울"
+  }
+}
+
+
+### delete location (remove referencing IP mappings and child locations first)
+DELETE {{api}}/locations/{{locationId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+### list IP mappings
+GET {{api}}/ip-mappings?page=0&size=20
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+### get IP mapping
+GET {{api}}/ip-mappings/{{ipMappingId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+### create IP mapping (create the location hierarchy above first)
+POST {{api}}/ip-mappings
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+{
+  "ip_notation": "192.0.2.0/24",
+  "valid_period": null,
+  "location": {
+    "continent":
+    {
+      "location_code": "AS",
+      "geoname_id": 6255147
+    },
+    "country":
+    {
+      "location_code": "JP",
+      "geoname_id": 1861060
+    },
+    "city":
+    {
+      "location_code": "DUMMY",
+      "geoname_id": 183584700,
+      "attributes":
+      {
+        "time_zone": "Asia/Tokyo"
+      },
+      "names":
+      {
+        "en": "Dummy City",
+        "ko": "가상의 도시"
+      }
+    }
+  },
+  "attributes": {
+    "LOCATION": {
+      "latitude": 37.5665,
+      "longitude": 126.9780,
+      "time_zone": "Asia/Seoul"
+    },
+    "POSTAL": {
+      "code": "04524"
+    }
+  }
+}
+
+### update IP mapping
+PUT {{api}}/ip-mappings/{{ipMappingId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+Content-Type: application/json
+
+{
+  "ip_notation": "192.0.2.0/25",
+  "valid_period": null,
+  "location": {
+    "city": {
+      "geoname_id": 1835847
+    }
+  },
+  "attributes": {
+    "LOCATION": {
+      "latitude": 37.5665,
+      "longitude": 126.9780,
+      "time_zone": "Asia/Seoul"
+    },
+    "POSTAL": {
+      "code": "04524"
+    }
+  }
+}
+
+### delete IP mapping
+DELETE {{api}}/ip-mappings/{{ipMappingId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
+
+### rebuild IP spans (asynchronous; inclusive IP mapping ID range)
+POST {{api}}/ip-mappings/ip-spans/rebuild?start_id={{ipMappingId}}&end_id={{ipMappingId}}
+X-HMGIPMAP-APIKEY: {{apiKey}}
 
 ### inquiry ip location
 GET {{api}}/ip-location?ip=103.21.244.1

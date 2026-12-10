@@ -75,8 +75,6 @@ CREATE TABLE location (
     location_code  VARCHAR(255) NULL,
     location_level VARCHAR(255) NOT NULL,
     parent_id      BIGINT NULL,
-    scope          VARCHAR(255) NULL,
-    user_id        BIGINT NULL,
     created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by     BIGINT,
     updated_at     TIMESTAMP,
@@ -101,14 +99,11 @@ CREATE TABLE location_name (
         FOREIGN KEY (location_id) REFERENCES location (id)
 );
 
--- Self-referential
 CREATE TABLE "user" (
     id                BIGSERIAL NOT NULL,
     api_key           VARCHAR(255) NOT NULL,
     name              VARCHAR(255) NOT NULL,
-    source_ip         VARCHAR(15) NULL,
     user_type         VARCHAR(255) NULL,
-    parent_id         BIGINT NULL,
     created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by        BIGINT,
     updated_at        TIMESTAMP,
@@ -116,9 +111,7 @@ CREATE TABLE "user" (
     response_template VARCHAR(255) NULL,
     CONSTRAINT user_pkey PRIMARY KEY (id),
     CONSTRAINT user_user_type_check
-        CHECK (user_type IN ('SUB_CLIENT','CLIENT','ADMIN')),
-    CONSTRAINT fk_user_parent_id
-        FOREIGN KEY (parent_id) REFERENCES "user" (id)
+        CHECK (user_type IN ('CLIENT','ADMIN'))
 );
 
 CREATE TABLE batch_file (
@@ -173,22 +166,16 @@ CREATE TABLE ip_mapping (
     notation_type                  VARCHAR(255) NULL,
     registered_country_geoname_id  BIGINT NULL,
     represented_country_geoname_id BIGINT NULL,
-    scope                          VARCHAR(255) NULL,
     updated_at                     TIMESTAMP,
     valid_period                   TIMESTAMP NULL,
     location_id                    BIGINT NULL,
-    user_id                        BIGINT NULL,
     created_by                     BIGINT,
     updated_by                     BIGINT,
     CONSTRAINT ip_mapping_pkey PRIMARY KEY (id),
     CONSTRAINT ip_mapping_notation_type_check
         CHECK (notation_type IN ('CIDR','RANGE','WILDCARD','ARRAY','SINGLE')),
-    CONSTRAINT ip_mapping_scope_check
-        CHECK (scope IN ('SUB_CLIENT','CLIENT','GLOBAL')),
     CONSTRAINT fk_ip_mapping_location_id
-        FOREIGN KEY (location_id) REFERENCES location (id),
-    CONSTRAINT fk_ip_mapping_user_id
-        FOREIGN KEY (user_id) REFERENCES "user" (id)
+        FOREIGN KEY (location_id) REFERENCES location (id)
 );
 
 ALTER SEQUENCE ip_mapping_seq OWNED BY ip_mapping.id;
@@ -215,9 +202,7 @@ CREATE TABLE ip_span (
     ip_lower      BIGINT NULL,
     ip_upper      BIGINT NULL,
     ip_mapping_id BIGINT NULL,
-    scope         VARCHAR(255) NULL,
     created_at    TIMESTAMP NULL,
-    user_id       BIGINT NULL,
     created_by    BIGINT,
     updated_at    TIMESTAMP,
     updated_by    BIGINT,
@@ -281,7 +266,7 @@ CREATE INDEX IF NOT EXISTS idx_batch_file_detail_line_hash
     WHERE status != 'ERROR';
 
 -- location
-CREATE INDEX IF NOT EXISTS idx_location_geoname_id
+CREATE UNIQUE INDEX IF NOT EXISTS idx_location_geoname_id
     ON location (geoname_id);
 
 CREATE INDEX IF NOT EXISTS idx_location_code_level
@@ -298,8 +283,6 @@ CREATE INDEX IF NOT EXISTS idx_location_name_location_id
 CREATE INDEX IF NOT EXISTS idx_im_ip_created
     ON ip_mapping (ip_notation, created_at);
 
-CREATE INDEX IF NOT EXISTS ip_mapping_scope_idx
-    ON ip_mapping USING HASH (scope);
 
 -- ip_mapping_attribute
 CREATE INDEX IF NOT EXISTS idx_ip_mapping_attribute_fkey
@@ -307,7 +290,7 @@ CREATE INDEX IF NOT EXISTS idx_ip_mapping_attribute_fkey
 
 -- ip_span: multi-column GIST index (requires btree_gist extension)
 CREATE INDEX IF NOT EXISTS idx_ip_span_gist
-    ON ip_span USING GIST (user_id, valid_period, ip_range);
+    ON ip_span USING GIST (valid_period, ip_range);
 
 -- cache_sync_job: partial index covers only PENDING rows (low-selectivity optimisation)
 CREATE INDEX IF NOT EXISTS idx_cache_sync_job_pending_created_at

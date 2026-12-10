@@ -9,7 +9,7 @@ import com.hmg.ipmap.cache.dto.IpSpanCacheDto;
 import com.hmg.ipmap.cache.dto.LocationCacheDto;
 import com.hmg.ipmap.cache.dto.LocationNameCacheDto;
 import com.hmg.ipmap.cache.exception.CacheDataCorruptedException;
-import com.hmg.ipmap.common.enums.Scope;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class CacheDtoParserTest {
@@ -28,44 +28,39 @@ class CacheDtoParserTest {
 
     @Test
     void parseIpSpan_mapsAllFields_whenFullValidCsv() {
-        // format: ipUpper,ipMappingId,scope,createdAt,userId,validPeriod
-        String csv = "16805887,1054008,GLOBAL,1770949743231,1,253402214400000";
+        // format: ipUpper,ipMappingId,createdAt,validPeriod
+        String csv = "16805887,1054008,1770949743231,253402214400000";
 
         IpSpanCacheDto result = CacheDtoParser.parseIpSpan(csv);
 
         assertThat(result).isNotNull();
         assertThat(result.getIpUpper()).isEqualTo(16805887L);
         assertThat(result.getIpMappingId()).isEqualTo(1054008L);
-        assertThat(result.getScope()).isEqualTo(Scope.GLOBAL);
         assertThat(result.getCreatedAt()).isEqualTo(1770949743231L);
-        assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getValidPeriod()).isEqualTo(253402214400000L);
     }
 
     @Test
     void parseIpSpan_setsValidPeriodToNull_whenLastTokenIsEmpty() {
         // trailing empty token — validPeriod is nullable
-        String csv = "16805887,1054008,CLIENT,1770949743231,1,";
+        String csv = "16805887,1054008,1770949743231,";
 
         IpSpanCacheDto result = CacheDtoParser.parseIpSpan(csv);
 
         assertThat(result).isNotNull();
-        assertThat(result.getScope()).isEqualTo(Scope.CLIENT);
         assertThat(result.getValidPeriod()).isNull();
     }
 
     @Test
     void parseIpSpan_setsMissingFieldsToNull_whenCsvHasFewerTokens() {
-        String csv = "16805887,1054008,GLOBAL,1770949743231,8";
+        String csv = "16805887,1054008,1770949743231";
 
         IpSpanCacheDto result = CacheDtoParser.parseIpSpan(csv);
 
         assertThat(result).isNotNull();
         assertThat(result.getIpUpper()).isEqualTo(16805887L);
         assertThat(result.getIpMappingId()).isEqualTo(1054008L);
-        assertThat(result.getScope()).isEqualTo(Scope.GLOBAL);
         assertThat(result.getCreatedAt()).isEqualTo(1770949743231L);
-        assertThat(result.getUserId()).isEqualTo(8L);
         assertThat(result.getValidPeriod()).isNull();
     }
 
@@ -73,7 +68,7 @@ class CacheDtoParserTest {
     void parseIpSpan_throwsCacheDataCorruptedException_whenLongFieldIsMalformed() {
         // "notALong" at index 0 triggers NumberFormatException → wrapped as
         // CacheDataCorruptedException
-        String csv = "notALong,1054008,GLOBAL,1770949743231,1,";
+        String csv = "notALong,1054008,1770949743231,";
 
         assertThatThrownBy(() -> CacheDtoParser.parseIpSpan(csv))
                 .isInstanceOf(CacheDataCorruptedException.class)
@@ -90,9 +85,8 @@ class CacheDtoParserTest {
     @Test
     void parseIpMapping_mapsAllFields_whenFullValidCsv() {
         // format: id,createdAt,ipNotation,notationType,registeredCountryId,
-        //         representedCountryId,scope,updatedAt,validPeriod,locationId,userId
-        String csv =
-                "42,1770949743231,192.168.1.0/24,CIDR,US,US,CLIENT,1770949743999,253402214400000,1,7";
+        //         representedCountryId,updatedAt,validPeriod,locationId
+        String csv = "42,1770949743231,192.168.1.0/24,CIDR,US,US,1770949743999,253402214400000,1";
 
         IpMappingCacheDto result = CacheDtoParser.parseIpMapping(csv);
 
@@ -103,25 +97,22 @@ class CacheDtoParserTest {
         assertThat(result.getNotationType()).isEqualTo("CIDR");
         assertThat(result.getRegisteredCountryGeonameId()).isEqualTo("US");
         assertThat(result.getRepresentedCountryGeonameId()).isEqualTo("US");
-        assertThat(result.getScope()).isEqualTo(Scope.CLIENT);
         assertThat(result.getUpdatedAt()).isEqualTo(1770949743999L);
         assertThat(result.getValidPeriod()).isEqualTo(253402214400000L);
         assertThat(result.getLocationId()).isEqualTo(1L);
-        assertThat(result.getUserId()).isEqualTo(7L);
     }
 
     @Test
     void parseIpMapping_setsNullableFieldsToNull_whenTokensAreEmpty() {
         // CsvParser returns null for empty unquoted fields, so both Long and String
         // empty tokens produce null
-        String csv = "42,1770949743231,192.168.1.0/24,CIDR,US,US,GLOBAL,1770949743999,,1,7";
+        String csv = "42,1770949743231,192.168.1.0/24,CIDR,US,US,1770949743999,,1";
 
         IpMappingCacheDto result = CacheDtoParser.parseIpMapping(csv);
 
         assertThat(result).isNotNull();
         assertThat(result.getValidPeriod()).isNull();
         assertThat(result.getLocationId()).isNotZero();
-        assertThat(result.getUserId()).isEqualTo(7L);
     }
 
     @Test
@@ -131,16 +122,14 @@ class CacheDtoParserTest {
         //   "1.0.1.1,56.122.12.12,13.1.12.22"
         // Without quoting, split(",") would misalign every subsequent field.
         String csv =
-                "42,1770949743231,\"1.0.1.1,56.122.12.12,13.1.12.22\",CIDR,US,US,GLOBAL,1770949743999,,1,7";
+                "42,1770949743231,\"1.0.1.1,56.122.12.12,13.1.12.22\",CIDR,US,US,1770949743999,,1";
 
         IpMappingCacheDto result = CacheDtoParser.parseIpMapping(csv);
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo(42L);
         assertThat(result.getIpNotation()).isEqualTo("1.0.1.1,56.122.12.12,13.1.12.22");
-        assertThat(result.getScope()).isEqualTo(Scope.GLOBAL);
         assertThat(result.getLocationId()).isEqualTo(1L);
-        assertThat(result.getUserId()).isEqualTo(7L);
     }
 
     // ==================== parseIpMappingAttribute ====================
@@ -201,7 +190,7 @@ class CacheDtoParserTest {
 
     @Test
     void parseLocation_mapsAllFields_whenValidCsv() {
-        String csv = "1,\"{\"\"tz\"\":\"\"Asia/Seoul\"\"}\",1835847,KR,CITY,2,7,GLOBAL";
+        String csv = "1,\"{\"\"tz\"\":\"\"Asia/Seoul\"\"}\",1835847,KR,CITY,2";
 
         LocationCacheDto result = CacheDtoParser.parseLocation(csv);
 
@@ -212,14 +201,12 @@ class CacheDtoParserTest {
         assertThat(result.getLocationCode()).isEqualTo("KR");
         assertThat(result.getLocationLevel()).isEqualTo("CITY");
         assertThat(result.getParentId()).isEqualTo(2L);
-        assertThat(result.getUserId()).isEqualTo(7L);
-        assertThat(result.getScope()).isEqualTo(Scope.GLOBAL);
     }
 
     @Test
     void parseLocation_setsOptionalFieldsToNull_whenTokensAreEmpty() {
-        // parentId (index 6) is empty — location has no parent
-        String csv = "1,\"{\"\"k\"\":1}\",1835847,KR,CITY,,7,GLOBAL";
+        // parentId (index 5) is empty — location has no parent
+        String csv = "1,\"{\"\"k\"\":1}\",1835847,KR,CITY,,";
 
         LocationCacheDto result = CacheDtoParser.parseLocation(csv);
 
@@ -270,5 +257,57 @@ class CacheDtoParserTest {
         assertThat(result.getLocaleCode()).isEqualTo("en");
         assertThat(result.getName()).isNull();
         assertThat(result.getLocationId()).isEqualTo(1L);
+    }
+
+    @Test
+    void sharedCacheFormatsRoundTripWithoutScopeOrOwner() {
+        String span =
+                CsvCodec.encodeFromMapToCsv(
+                        Map.of(
+                                "ip_upper",
+                                "200",
+                                "ip_mapping_id",
+                                "42",
+                                "created_at",
+                                "1000",
+                                "valid_period",
+                                "2000"),
+                        IpSpanCacheDto.class);
+        assertThat(span).isEqualTo("200,42,1000,2000");
+        assertThat(CacheDtoParser.parseIpSpan(span).getValidPeriod()).isEqualTo(2000L);
+
+        String mapping =
+                CsvCodec.encodeFromMapToCsv(
+                        Map.of(
+                                "id",
+                                "42",
+                                "ip_notation",
+                                "1.0.0.1,2.0.0.1",
+                                "location_id",
+                                "10",
+                                "valid_period",
+                                "2000"),
+                        IpMappingCacheDto.class);
+        IpMappingCacheDto parsedMapping = CacheDtoParser.parseIpMapping(mapping);
+        assertThat(parsedMapping.getIpNotation()).isEqualTo("1.0.0.1,2.0.0.1");
+        assertThat(parsedMapping.getLocationId()).isEqualTo(10L);
+        assertThat(parsedMapping.getValidPeriod()).isEqualTo(2000L);
+
+        String location =
+                CsvCodec.encodeFromMapToCsv(
+                        Map.of(
+                                "id",
+                                "10",
+                                "attributes",
+                                "{\"a\":1,\"b\":2}",
+                                "geoname_id",
+                                "123",
+                                "parent_id",
+                                "5"),
+                        LocationCacheDto.class);
+        LocationCacheDto parsedLocation = CacheDtoParser.parseLocation(location);
+        assertThat(parsedLocation.getAttributes()).isEqualTo("{\"a\":1,\"b\":2}");
+        assertThat(parsedLocation.getGeonameId()).isEqualTo(123L);
+        assertThat(parsedLocation.getParentId()).isEqualTo(5L);
     }
 }

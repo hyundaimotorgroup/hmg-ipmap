@@ -3,12 +3,10 @@ package com.hmg.ipmap.ipmapping;
 import com.hmg.ipmap.cache.event.CacheEntityListener;
 import com.hmg.ipmap.common.CachedEntity;
 import com.hmg.ipmap.common.entity.AuditableEntity;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.util.DateUtil;
 import com.hmg.ipmap.ipnotation.NotationType;
 import com.hmg.ipmap.location.IpMappingAttributeEntity;
 import com.hmg.ipmap.location.LocationEntity;
-import com.hmg.ipmap.user.UserEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -34,8 +32,8 @@ import lombok.Setter;
  * JPA entity representing an IP mapping that associates an IP notation with a geographic location.
  *
  * <p>Supports single addresses, CIDR blocks, ranges, wildcards, and comma-separated arrays. Each
- * mapping is scoped to a user and has an optional validity period; if none is supplied, it defaults
- * to {@link com.hmg.ipmap.common.util.DateUtil#FAR_FUTURE_VALID_PERIOD}.
+ * mapping has an optional validity period; if none is supplied, it defaults to {@link
+ * com.hmg.ipmap.common.util.DateUtil#FAR_FUTURE_VALID_PERIOD}.
  *
  * <p>Changes to this entity automatically trigger cache synchronisation via {@link
  * CacheEntityListener}.
@@ -57,14 +55,6 @@ public class IpMappingEntity extends AuditableEntity implements CachedEntity {
     @Enumerated(EnumType.STRING)
     @Column
     private NotationType notationType;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "scope")
-    private Scope scope;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private UserEntity user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "location_id")

@@ -3,14 +3,10 @@ package com.hmg.ipmap.location;
 import com.hmg.ipmap.cache.event.CacheEntityListener;
 import com.hmg.ipmap.common.CachedEntity;
 import com.hmg.ipmap.common.entity.AuditableEntity;
-import com.hmg.ipmap.common.enums.Scope;
-import com.hmg.ipmap.user.UserEntity;
 import jakarta.persistence.*;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -67,16 +63,6 @@ public class LocationEntity extends AuditableEntity implements CachedEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "attributes", columnDefinition = "jsonb")
     private Map<String, Object> attributes;
-
-    /** Access scope that governs which user tier this location is visible to. */
-    @Enumerated(EnumType.STRING)
-    @Column(name = "scope")
-    private Scope scope;
-
-    /** User account that owns this location record. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    private UserEntity user;
 
     /** Localized display names for this location, one row per locale code. */
     @OneToMany(mappedBy = "location")

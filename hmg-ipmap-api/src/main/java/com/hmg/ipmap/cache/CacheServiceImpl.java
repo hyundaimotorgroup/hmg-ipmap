@@ -12,21 +12,15 @@ import com.hmg.ipmap.cache.entity.LocationCacheEntity;
 import com.hmg.ipmap.cache.entity.LocationNameCacheEntity;
 import com.hmg.ipmap.cache.helper.CacheDtoParser;
 import com.hmg.ipmap.common.config.IpSpanProperties;
-import com.hmg.ipmap.common.context.UserContext;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.util.IPv4Util;
 import com.hmg.ipmap.ipnotation.IpNotationFactory;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -45,9 +39,6 @@ public class CacheServiceImpl implements CacheService {
     @Value("${cache.fetch.pagination.size:1000}")
     private long paginationSize;
 
-    @Value("${constant.admin.id}")
-    private Long adminId;
-
     public CacheServiceImpl(
             @Qualifier("redisCacheTemplate") RedisTemplate<String, String> redisTemplate,
             IpNotationFactory ipNotationFactory,
@@ -58,7 +49,7 @@ public class CacheServiceImpl implements CacheService {
     }
 
     @Override
-    public IpSpanCacheDto findIpLocation(String ip, UserContext user) {
+    public IpSpanCacheDto findIpLocation(String ip) {
         long score = IPv4Util.ipv4ToLong(ip);
         String subnet =
                 ipNotationFactory.mapIpToSubnet(ip, ipSpanProperties.getSubnetPrefixLength());
@@ -74,26 +65,14 @@ public class CacheServiceImpl implements CacheService {
                     collectionKey,
                     ipSpans.size());
             long currentTime = Instant.now().toEpochMilli();
-            Stream<Long> hierarchyIds =
-                    Stream.of(user, user.parent()).filter(Objects::nonNull).map(UserContext::id);
-
-            Set<Long> userIds =
-                    Stream.concat(hierarchyIds, Stream.of(adminId)).collect(Collectors.toSet());
-            // pre-filter raw CSV strings before parsing to avoid allocating DTOs for misses
-            Map<Scope, List<IpSpanCacheDto>> ipSpanMap =
+            ipSpanCacheDto =
                     ipSpans.stream()
-                            .filter(csv -> matchesRawIpSpanFilter(csv, score, userIds, currentTime))
+                            .filter(csv -> matchesRawIpSpanFilter(csv, score, currentTime))
                             .map(CacheDtoParser::parseIpSpan)
                             .filter(Objects::nonNull)
-                            .collect(Collectors.groupingBy(IpSpanCacheDto::getScope));
-            ipSpanCacheDto =
-                    Stream.of(Scope.SUB_CLIENT, Scope.CLIENT, Scope.GLOBAL)
-                            .filter(ipSpanMap::containsKey)
-                            .map(ipSpanMap::get)
-                            .findFirst()
-                            .orElse(Collections.emptyList())
-                            .stream()
-                            .max(Comparator.comparing(IpSpanCacheDto::getCreatedAt))
+                            .max(
+                                    Comparator.comparing(IpSpanCacheDto::getCreatedAt)
+                                            .thenComparingLong(IpSpanCacheDto::getIpMappingId))
                             .orElse(null);
         }
 
@@ -116,23 +95,18 @@ public class CacheServiceImpl implements CacheService {
 
     /**
      * Checks IpSpan conditions on the raw CSV string to avoid allocating a full DTO for every
-     * entry. IpSpan CSV layout: 0=ipUpper, 1=ipMappingId, 2=scope, 3=createdAt, 4=userId,
-     * 5=validPeriod (nullable).
+     * entry. IpSpan CSV layout: 0=ipUpper, 1=ipMappingId, 2=createdAt, 3=validPeriod (nullable).
      */
-    private static boolean matchesRawIpSpanFilter(
-            String csv, long score, Set<Long> userIds, long currentTime) {
+    private static boolean matchesRawIpSpanFilter(String csv, long score, long currentTime) {
         String[] t = csv.split(",", -1);
-        if (t.length < 6) return false;
+        if (t.length < 4) return false;
 
         try {
             // condition 1: score <= ipUpper (index 0)
             if (score > Long.parseLong(t[0])) return false;
 
-            // condition 2: userId (index 4) must be in userIds
-            if (!userIds.contains(Long.parseLong(t[4]))) return false;
-
-            // condition 3: validPeriod (index 5) null/empty means no expiry
-            String validPeriod = t[5];
+            // condition 2: validPeriod (index 3) null/empty means no expiry
+            String validPeriod = t[3];
             if (!validPeriod.isEmpty() && Long.parseLong(validPeriod) < currentTime) return false;
 
         } catch (NumberFormatException _) {

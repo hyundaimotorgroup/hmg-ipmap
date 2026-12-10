@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 public interface IpMappingService {
     /**
-     * Returns a paginated list of IP mappings filtered by the authenticated user's scope.
+     * Returns a paginated list of IP mappings from the global dataset.
      *
      * @param req pagination parameters; defaults are applied if {@code null}
      * @return paginated response of {@link IpMappingResponseDto} records

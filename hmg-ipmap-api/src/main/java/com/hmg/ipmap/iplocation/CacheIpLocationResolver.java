@@ -3,7 +3,6 @@ package com.hmg.ipmap.iplocation;
 import com.hmg.ipmap.cache.CacheService;
 import com.hmg.ipmap.cache.dto.IpSpanCacheDto;
 import com.hmg.ipmap.cache.dto.LocationCacheDto;
-import com.hmg.ipmap.common.context.UserContextHolder;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.iplocation.dto.IpLocationDomainData;
 import com.hmg.ipmap.ipmapping.IpMappingEntity;
@@ -55,7 +54,7 @@ public class CacheIpLocationResolver implements IpLocationResolver {
     }
 
     private IpLocationDomainData resolveFromCache(String ip) {
-        IpSpanCacheDto ipSpanCacheDto = cacheService.findIpLocation(ip, UserContextHolder.get());
+        IpSpanCacheDto ipSpanCacheDto = cacheService.findIpLocation(ip);
         if (ipSpanCacheDto == null) {
             throw new NotFoundException("Unable to fetch ip span from cache");
         }
@@ -91,6 +90,6 @@ public class CacheIpLocationResolver implements IpLocationResolver {
             ipMappingResponseDto = ipMappingService.getAndSetIpMappingResponseDto(ipMappingEntity);
         }
 
-        return assembler.assemble(ipMappingResponseDto, ip, ipSpan.getIpMapping().getScope());
+        return assembler.assemble(ipMappingResponseDto, ip);
     }
 }

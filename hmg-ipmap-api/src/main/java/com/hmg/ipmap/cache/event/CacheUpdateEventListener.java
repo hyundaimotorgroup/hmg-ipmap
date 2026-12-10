@@ -2,7 +2,6 @@ package com.hmg.ipmap.cache.event;
 
 import com.hmg.ipmap.cache.CacheSynchronizationService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -17,8 +16,7 @@ public class CacheUpdateEventListener {
         this.cacheSynchronizationService = cacheSynchronizationService;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("cacheSyncTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleCacheUpdateEvent(CacheUpdateEvent event) {
         try {
             log.trace(

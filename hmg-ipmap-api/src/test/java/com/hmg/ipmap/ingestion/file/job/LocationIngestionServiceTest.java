@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Captor;
@@ -347,5 +349,65 @@ class LocationIngestionServiceTest {
 
         assertThat(thrown).isNotNull();
         verify(batchFileDetailRepository, Mockito.never()).updateAllToSuccessInBatch(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void importReusesSharedGeonameIdsDespiteDifferentLocationCodes(boolean includeRegion) {
+        LocationEntity continent = new LocationEntity();
+        continent.setId(10L);
+        continent.setLocationLevel("CONTINENT");
+        when(locationRepository.findByLocationCodeAndLocationLevel("AS", "CONTINENT"))
+                .thenReturn(Optional.of(continent));
+        LocationEntity country = new LocationEntity();
+        country.setId(20L);
+        country.setGeonameId(123L);
+        country.setLocationLevel("COUNTRY");
+        country.setLocationCode(null);
+        when(locationRepository.findLocationByGeonameId(123L)).thenReturn(Optional.of(country));
+        LocationEntity region = new LocationEntity();
+        region.setId(30L);
+        region.setGeonameId(456L);
+        region.setLocationLevel("REGION");
+        region.setLocationCode("custom-region");
+        when(locationRepository.findLocationByGeonameId(456L)).thenReturn(Optional.of(region));
+        DefaultLocation item =
+                DefaultLocation.builder()
+                        .continent(
+                                ContinentTerritory.builder()
+                                        .continentCode("AS")
+                                        .continentName("Asia")
+                                        .build())
+                        .country(
+                                CountryTerritory.builder()
+                                        .countryIsoCode("KR")
+                                        .countryName("Korea")
+                                        .geonameId(123L)
+                                        .build())
+                        .region(
+                                includeRegion
+                                        ? com.hmg.ipmap.ingestion.file.job.model.RegionTerritory
+                                                .builder()
+                                                .regionCode("KR-1")
+                                                .regionName("Region")
+                                                .geonameId(456L)
+                                                .build()
+                                        : null)
+                        .localeCode("en")
+                        .fileDetailId(1L)
+                        .build();
+
+        locationIngestionService.registerLocation(List.of(item));
+
+        verify(locationRepository, Mockito.never()).save(any(LocationEntity.class));
+        verify(locationNameRepository, atLeast(2)).save(locationNameEntityCaptor.capture());
+        assertThat(locationNameEntityCaptor.getAllValues())
+                .extracting(name -> name.getLocationNameId().getLocationId())
+                .contains(20L);
+        if (includeRegion) {
+            assertThat(locationNameEntityCaptor.getAllValues())
+                    .extracting(name -> name.getLocationNameId().getLocationId())
+                    .contains(30L);
+        }
     }
 }

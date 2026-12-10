@@ -2,8 +2,6 @@ package com.hmg.ipmap.ipmapping;
 
 import com.hmg.ipmap.cache.dto.IpMappingCacheDto;
 import com.hmg.ipmap.common.config.IpSpanProperties;
-import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.common.pagination.PaginationRequest;
 import com.hmg.ipmap.common.pagination.PaginationResponse;
@@ -21,8 +19,6 @@ import com.hmg.ipmap.location.dto.BaseLocationRequestDto;
 import com.hmg.ipmap.location.dto.LocationDto;
 import com.hmg.ipmap.location.dto.LocationResponseDto;
 import com.hmg.ipmap.location.enums.LocationLevel;
-import com.hmg.ipmap.user.UserEntity;
-import com.hmg.ipmap.user.UserService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +49,6 @@ public class IpMappingServiceImpl implements IpMappingService {
     private final IpMappingRepository ipMappingRepository;
     private final IpMappingMapper ipMappingMapper;
     private final LocationService locationService;
-    private final UserService userService;
     private final IpMappingAttributeMapper ipMappingAttributeMapper;
     private final IpMappingResponseBuilder ipMappingResponseBuilder;
     private final IpSpanService ipSpanService;
@@ -74,15 +69,7 @@ public class IpMappingServiceImpl implements IpMappingService {
 
         Pageable pageable = PageRequest.of(page, size);
         log.trace("pageable={}", pageable);
-        // [DEPRECATED for removal] Only admins can invoke this method (see UserType), so the scope
-        // is always GLOBAL.
-        Page<IpMappingEntity> ipMappingEntityPage =
-                switch (UserContextHolder.get().userType()) {
-                    case SUB_CLIENT ->
-                            ipMappingRepository.findAllByScope(Scope.SUB_CLIENT, pageable);
-                    case CLIENT -> ipMappingRepository.findAllByScope(Scope.CLIENT, pageable);
-                    default -> ipMappingRepository.findAllByScope(Scope.GLOBAL, pageable);
-                };
+        Page<IpMappingEntity> ipMappingEntityPage = ipMappingRepository.findAll(pageable);
 
         List<IpMappingResponseDto> responseList = new ArrayList<>();
         if (!ipMappingEntityPage.getContent().isEmpty()) {
@@ -110,8 +97,6 @@ public class IpMappingServiceImpl implements IpMappingService {
                         .findById(id)
                         .orElseThrow(() -> new NotFoundException(IP_MAPPING_NOT_FOUND));
 
-        userService.checkUserAccess(UserContextHolder.get(), ipMappingEntity.getUser());
-
         return buildSingleResponseDto(ipMappingEntity);
     }
 
@@ -120,10 +105,8 @@ public class IpMappingServiceImpl implements IpMappingService {
     public IpMappingResponseDto create(IpMappingRequestDto ipMappingRequestDto) {
         log.trace("Validating ip mapping.");
 
-        UserEntity currentUser = userService.getEntityById(UserContextHolder.get().id());
-
         Map<LocationLevel, LocationDto> locationMap =
-                createLocation(currentUser, ipMappingRequestDto.location());
+                createLocation(ipMappingRequestDto.location());
 
         BaseLocationRequestDto loc = ipMappingRequestDto.location();
         locationMap.forEach(
@@ -148,7 +131,7 @@ public class IpMappingServiceImpl implements IpMappingService {
                 .ifPresent(
                         id ->
                                 locationService
-                                        .findLocationWithFallback(id, currentUser)
+                                        .findLocationByGeonameId(id)
                                         .orElseThrow(
                                                 () ->
                                                         new NotFoundException(
@@ -157,18 +140,14 @@ public class IpMappingServiceImpl implements IpMappingService {
                 .ifPresent(
                         id ->
                                 locationService
-                                        .findLocationWithFallback(id, currentUser)
+                                        .findLocationByGeonameId(id)
                                         .orElseThrow(
                                                 () ->
                                                         new NotFoundException(
                                                                 "registeredCountry geoname id not found")));
 
         IpMappingEntity ipMappingEntity =
-                ipMappingFactory.buildForCreate(
-                        ipMappingRequestDto,
-                        currentUser,
-                        UserContextHolder.get().scope(),
-                        smallestGeonameId);
+                ipMappingFactory.buildForCreate(ipMappingRequestDto, smallestGeonameId);
 
         log.trace("Creating new ip mapping");
         IpMappingEntity savedMapping = ipMappingRepository.save(ipMappingEntity);
@@ -183,7 +162,6 @@ public class IpMappingServiceImpl implements IpMappingService {
     @Override
     public IpMappingResponseDto update(Long id, IpMappingRequestDto ipMappingRequestDto) {
         log.trace("Validating user and data");
-        UserEntity currentUser = userService.getEntityById(UserContextHolder.get().id());
 
         ipMappingFactory.validateIpNotation(ipMappingRequestDto.ipNotation());
 
@@ -192,14 +170,12 @@ public class IpMappingServiceImpl implements IpMappingService {
                         .findById(id)
                         .orElseThrow(() -> new NotFoundException(IP_MAPPING_NOT_FOUND));
 
-        userService.checkUserAccess(UserContextHolder.get(), existingIpMappingEntity.getUser());
-
         // validation representedCountry and registeredCountry
         Optional.ofNullable(ipMappingRequestDto.representedCountryGeonameId())
                 .ifPresent(
                         geonameId ->
                                 locationService
-                                        .findLocationWithFallback(geonameId, currentUser)
+                                        .findLocationByGeonameId(geonameId)
                                         .orElseThrow(
                                                 () ->
                                                         new NotFoundException(
@@ -208,25 +184,26 @@ public class IpMappingServiceImpl implements IpMappingService {
                 .ifPresent(
                         geonameId ->
                                 locationService
-                                        .findLocationWithFallback(geonameId, currentUser)
+                                        .findLocationByGeonameId(geonameId)
                                         .orElseThrow(
                                                 () ->
                                                         new NotFoundException(
                                                                 "registeredCountry geoname id not found")));
 
-        createLocation(currentUser, ipMappingRequestDto.location());
+        createLocation(ipMappingRequestDto.location());
         Long smallestGeonameId = getSmallestGeonameId(ipMappingRequestDto.location());
 
         log.trace("prepare to update/insert new ip mapping.");
 
         ipMappingFactory.applyUpdates(
-                existingIpMappingEntity, ipMappingRequestDto, smallestGeonameId, currentUser);
+                existingIpMappingEntity, ipMappingRequestDto, smallestGeonameId);
 
-        existingIpMappingEntity.setScope(Scope.GLOBAL);
         updateIpMappingAttributeAndIpSpan(ipMappingRequestDto, existingIpMappingEntity);
 
         log.trace("update ip mapping");
-        IpMappingEntity savedIpMappingEntity = ipMappingRepository.save(existingIpMappingEntity);
+        // Flush now so @PostUpdate fires before the BEFORE_COMMIT cache-sync listener.
+        IpMappingEntity savedIpMappingEntity =
+                ipMappingRepository.saveAndFlush(existingIpMappingEntity);
 
         return buildResponse(ipMappingRequestDto, savedIpMappingEntity);
     }
@@ -255,9 +232,6 @@ public class IpMappingServiceImpl implements IpMappingService {
                         .findById(id)
                         .orElseThrow(() -> new NotFoundException(IP_MAPPING_NOT_FOUND));
 
-        log.trace("Validating user access for ip mapping deletion");
-        userService.checkUserAccess(UserContextHolder.get(), existingIpMapping.getUser());
-
         log.trace("Deleting ip spans for ip mapping");
         ipSpanService.deleteAllByIpMapping(existingIpMapping);
 
@@ -266,6 +240,8 @@ public class IpMappingServiceImpl implements IpMappingService {
 
         log.trace("Deleting ip mapping entity");
         ipMappingRepository.delete(existingIpMapping);
+        // Flush now so @PostRemove fires before the BEFORE_COMMIT cache-sync listener.
+        ipMappingRepository.flush();
 
         log.trace("Successfully deleted ip mapping with id: {}", id);
     }
@@ -308,7 +284,7 @@ public class IpMappingServiceImpl implements IpMappingService {
 
         while (currentId <= endId) {
             List<IpMappingEntity> chunk =
-                    ipMappingRepository.findWithUserInRange(
+                    ipMappingRepository.findInRange(
                             currentId,
                             endId,
                             PageRequest.of(0, ipSpanProperties.getRebuild().getChunkSize()));
@@ -346,10 +322,6 @@ public class IpMappingServiceImpl implements IpMappingService {
                         .map(ipMappingAttributeMapper::cacheToEntity)
                         .toList();
 
-        // The cache mapper does not carry the owner association, so resolve it from the cached user
-        // id
-        ipMappingEntity.setUser(userService.getEntityById(ipMappingCache.getUserId()));
-
         return buildIpMappingResponse(
                 ipMappingEntity, locationResponseDto, ipMappingAttributeEntityList);
     }
@@ -375,9 +347,8 @@ public class IpMappingServiceImpl implements IpMappingService {
         return response;
     }
 
-    private Map<LocationLevel, LocationDto> createLocation(
-            UserEntity currentUser, BaseLocationRequestDto loc) {
-        return locationService.createLocation(currentUser, loc.getAllLocationMap(), false);
+    private Map<LocationLevel, LocationDto> createLocation(BaseLocationRequestDto loc) {
+        return locationService.createLocation(loc.getAllLocationMap(), false);
     }
 
     /**
@@ -437,18 +408,11 @@ public class IpMappingServiceImpl implements IpMappingService {
         return null;
     }
 
-    /**
-     * Resolves a {@link LocationDto} from the given geonameId using user-scoped fallback. Returns
-     * {@code null} if no matching location is found.
-     *
-     * @param geonameId the GeoNames ID to resolve; may be {@code null}
-     * @param user the user context for fallback resolution
-     * @return resolved LocationDto, or {@code null} if not found or geonameId is null
-     */
-    private LocationDto findLocationWithFallbacktoLocationDto(Long geonameId, UserEntity user) {
+    /** Resolves a shared location DTO, returning null for an absent geoname ID. */
+    private LocationDto findLocationDtoByGeonameId(Long geonameId) {
         if (geonameId == null) return null;
         return locationService
-                .findLocationWithFallback(geonameId, user)
+                .findLocationByGeonameId(geonameId)
                 .map(e -> locationService.toLocationDto(e, e.getNames()))
                 .orElse(null);
     }
@@ -468,13 +432,10 @@ public class IpMappingServiceImpl implements IpMappingService {
             List<IpMappingAttributeEntity> attributes) {
 
         LocationDto registeredCountry =
-                findLocationWithFallbacktoLocationDto(
-                        ipMappingEntity.getRegisteredCountryGeonameId(), ipMappingEntity.getUser());
+                findLocationDtoByGeonameId(ipMappingEntity.getRegisteredCountryGeonameId());
 
         LocationDto representedCountry =
-                findLocationWithFallbacktoLocationDto(
-                        ipMappingEntity.getRepresentedCountryGeonameId(),
-                        ipMappingEntity.getUser());
+                findLocationDtoByGeonameId(ipMappingEntity.getRepresentedCountryGeonameId());
 
         return ipMappingResponseBuilder.buildIpMappingResponseDto(
                 ipMappingEntity,

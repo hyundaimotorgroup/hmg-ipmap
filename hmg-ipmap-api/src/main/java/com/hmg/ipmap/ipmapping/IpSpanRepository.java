@@ -20,19 +20,16 @@ public interface IpSpanRepository extends JpaRepository<IpSpanEntity, Long> {
      * Finds IP spans for a specific users
      *
      * @param ip the IP address as a long value
-     * @param userIds the list of user IDs (client or/and sub_client)
      * @return List of matching IP spans
      */
     @Query(
             value =
                     """
-                SELECT ise.id, ise.ip_mapping_id AS ipMappingId, ise.scope, ise.created_at AS createdAt
+                SELECT ise.id, ise.ip_mapping_id AS ipMappingId, ise.created_at AS createdAt
                 FROM ip_span ise
                 WHERE ise.ip_range @> CAST(:ip AS bigint)
-                  AND ise.valid_period >= NOW()
-                  AND ise.user_id IN :userIds
+                  AND (ise.valid_period IS NULL OR ise.valid_period >= NOW())
                 """,
             nativeQuery = true)
-    List<IpSpanProjection> findAllScopeByIpAndUserId(
-            @Param("ip") Long ip, @Param("userIds") List<Long> userIds);
+    List<IpSpanProjection> findAllByIp(@Param("ip") Long ip);
 }

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.context.UserContext;
 import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.iplocation.dto.IpLocationDomainData;
 import com.hmg.ipmap.iplocation.dto.IpMappingDomainData;
@@ -57,94 +56,100 @@ class DbIpLocationResolverTest {
     }
 
     @Test
+    void equalTimestampsSelectHigherMappingId() {
+        IpSpanProjection olderId = mock(IpSpanProjection.class);
+        IpSpanProjection higherId = mock(IpSpanProjection.class);
+        when(olderId.getCreatedAt()).thenReturn(java.time.Instant.ofEpochSecond(1, 900_000));
+        when(higherId.getCreatedAt()).thenReturn(java.time.Instant.ofEpochSecond(1, 100_000));
+        when(olderId.getIpMappingId()).thenReturn(1L);
+        when(higherId.getIpMappingId()).thenReturn(2L);
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of(olderId, higherId));
+        IpMappingEntity entity = new IpMappingEntity();
+        when(ipMappingService.findByIdWithAttributes(2L)).thenReturn(Optional.of(entity));
+        IpMappingResponseDto dto = new IpMappingResponseDto();
+        when(ipMappingService.getAndSetIpMappingResponseDto(entity)).thenReturn(dto);
+        IpLocationDomainData expected = new IpLocationDomainData();
+        when(assembler.assemble(dto, TEST_IP)).thenReturn(expected);
+        assertThat(dbIpLocationResolver.resolve(TEST_IP)).containsSame(expected);
+    }
+
+    @Test
+    void newestMatchingSpanWinsWithoutRequesterContext() {
+        IpSpanProjection older = mock(IpSpanProjection.class);
+        IpSpanProjection newer = mock(IpSpanProjection.class);
+        when(older.getCreatedAt()).thenReturn(java.time.Instant.ofEpochMilli(1000));
+        when(newer.getCreatedAt()).thenReturn(java.time.Instant.ofEpochMilli(2000));
+        when(newer.getIpMappingId()).thenReturn(2L);
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of(newer, older));
+        IpMappingEntity entity = new IpMappingEntity();
+        when(ipMappingService.findByIdWithAttributes(2L)).thenReturn(Optional.of(entity));
+        IpMappingResponseDto dto = new IpMappingResponseDto();
+        when(ipMappingService.getAndSetIpMappingResponseDto(entity)).thenReturn(dto);
+        IpLocationDomainData expected = new IpLocationDomainData();
+        when(assembler.assemble(dto, TEST_IP)).thenReturn(expected);
+        assertThat(dbIpLocationResolver.resolve(TEST_IP)).containsSame(expected);
+    }
+
+    @Test
+    void resolve_clientSearchesOnlyOwnAndGlobalOwners() {
+        UserContextHolder.set(new UserContext(2L, "client", UserType.CLIENT, null));
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of());
+
+        assertThat(dbIpLocationResolver.resolve(TEST_IP)).isEmpty();
+        verify(ipSpanRepository).findAllByIp(TEST_IP_LONG);
+    }
+
+    @Test
     void resolve_AdminUser_ShouldSearchGlobalScopeAndReturnPresent() {
-        UserContextHolder.set(
-                new UserContext(1L, "admin", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null));
+        UserContextHolder.set(new UserContext(1L, "admin", UserType.ADMIN, null));
 
         IpMappingEntity ipMappingEntity = new IpMappingEntity();
         IpSpanProjection projection = mock(IpSpanProjection.class);
-        when(projection.getScope()).thenReturn(Scope.GLOBAL);
         when(projection.getIpMappingId()).thenReturn(1L);
 
-        when(ipSpanRepository.findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any()))
-                .thenReturn(List.of(projection));
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of(projection));
         when(ipMappingService.findByIdWithAttributes(any()))
                 .thenReturn(Optional.of(ipMappingEntity));
         when(ipMappingService.getAndSetIpMappingResponseDto(ipMappingEntity))
                 .thenReturn(new IpMappingResponseDto());
         IpLocationDomainData domainData = new IpLocationDomainData();
-        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, Scope.GLOBAL, null, null, null));
-        when(assembler.assemble(any(), eq(TEST_IP), any())).thenReturn(domainData);
+        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, null, null, null));
+        when(assembler.assemble(any(), eq(TEST_IP))).thenReturn(domainData);
 
         Optional<IpLocationDomainData> result = dbIpLocationResolver.resolve(TEST_IP);
 
         assertThat(result).isPresent();
         assertThat(result.get().getIpMapping().getIpAddress())
                 .isEqualTo(TEST_IP); // set by assembler mock
-        verify(ipSpanRepository).findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any());
-    }
-
-    @Test
-    void resolve_ClientUser_ShouldPreferClientScopeOverGlobal() {
-        UserContextHolder.set(
-                new UserContext(
-                        2L, "client", UserType.CLIENT, "1.2.3.4", Scope.CLIENT, null, null));
-
-        IpMappingEntity ipMappingEntity = new IpMappingEntity();
-
-        IpSpanProjection globalProjection = mock(IpSpanProjection.class);
-        when(globalProjection.getScope()).thenReturn(Scope.GLOBAL);
-
-        IpSpanProjection clientProjection = mock(IpSpanProjection.class);
-        when(clientProjection.getScope()).thenReturn(Scope.CLIENT);
-        when(clientProjection.getIpMappingId()).thenReturn(1L);
-
-        when(ipSpanRepository.findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any()))
-                .thenReturn(List.of(globalProjection, clientProjection));
-        when(ipMappingService.findByIdWithAttributes(any()))
-                .thenReturn(Optional.of(ipMappingEntity));
-        when(ipMappingService.getAndSetIpMappingResponseDto(ipMappingEntity))
-                .thenReturn(new IpMappingResponseDto());
-        when(assembler.assemble(any(), eq(TEST_IP), any())).thenReturn(new IpLocationDomainData());
-
-        Optional<IpLocationDomainData> result = dbIpLocationResolver.resolve(TEST_IP);
-
-        assertThat(result).isPresent();
-        verify(ipSpanRepository).findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any());
+        verify(ipSpanRepository).findAllByIp(TEST_IP_LONG);
     }
 
     @Test
     void resolve_ClientUser_ShouldFallbackToGlobalWhenNotFoundInClientScope() {
-        UserContextHolder.set(
-                new UserContext(
-                        2L, "client", UserType.CLIENT, "1.2.3.4", Scope.CLIENT, null, null));
+        UserContextHolder.set(new UserContext(2L, "client", UserType.CLIENT, null));
 
         IpMappingEntity ipMappingEntity = new IpMappingEntity();
         IpSpanProjection globalProjection = mock(IpSpanProjection.class);
-        when(globalProjection.getScope()).thenReturn(Scope.GLOBAL);
         when(globalProjection.getIpMappingId()).thenReturn(1L);
 
-        when(ipSpanRepository.findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any()))
-                .thenReturn(List.of(globalProjection));
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of(globalProjection));
         when(ipMappingService.findByIdWithAttributes(any()))
                 .thenReturn(Optional.of(ipMappingEntity));
         when(ipMappingService.getAndSetIpMappingResponseDto(ipMappingEntity))
                 .thenReturn(new IpMappingResponseDto());
-        when(assembler.assemble(any(), eq(TEST_IP), any())).thenReturn(new IpLocationDomainData());
+        when(assembler.assemble(any(), eq(TEST_IP))).thenReturn(new IpLocationDomainData());
 
         Optional<IpLocationDomainData> result = dbIpLocationResolver.resolve(TEST_IP);
 
         assertThat(result).isPresent();
-        verify(ipSpanRepository).findAllScopeByIpAndUserId(anyLong(), any());
+        verify(ipSpanRepository).findAllByIp(anyLong());
     }
 
     @Test
     void resolve_ShouldReturnEmpty_WhenIpNotFoundAnywhere() {
-        UserContextHolder.set(
-                new UserContext(1L, "admin", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null));
+        UserContextHolder.set(new UserContext(1L, "admin", UserType.ADMIN, null));
 
-        when(ipSpanRepository.findAllScopeByIpAndUserId(eq(TEST_IP_LONG), any()))
-                .thenReturn(List.of());
+        when(ipSpanRepository.findAllByIp(TEST_IP_LONG)).thenReturn(List.of());
 
         Optional<IpLocationDomainData> result = dbIpLocationResolver.resolve(TEST_IP);
 

@@ -1,7 +1,6 @@
 package com.hmg.ipmap.cache.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.util.MapperUtil;
 import com.univocity.parsers.annotations.Parsed;
 import java.util.Collections;
@@ -33,12 +32,6 @@ public class LocationCacheDto {
 
     @Parsed(index = 5)
     private Long parentId;
-
-    @Parsed(index = 6)
-    private long userId;
-
-    @Parsed(index = 7)
-    private Scope scope;
 
     @JsonIgnore private List<LocationNameCacheDto> nameDtos;
     @JsonIgnore private LocationCacheDto parentDto;

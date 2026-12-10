@@ -73,9 +73,7 @@ public class IpSpanServiceImpl implements IpSpanService {
                                     IpSpanEntity ipAddress = new IpSpanEntity(ipMapping);
                                     ipAddress.setIpLower(ipSpan.lower());
                                     ipAddress.setIpUpper(ipSpan.upper());
-                                    ipAddress.setScope(ipMapping.getScope());
                                     ipAddress.setCreatedAt(ipMapping.getCreatedAt());
-                                    ipAddress.setUserId(ipMapping.getUser().getId());
                                     ipAddress.setValidPeriod(ipMapping.getValidPeriod());
                                     return ipAddress;
                                 })
@@ -112,9 +110,7 @@ public class IpSpanServiceImpl implements IpSpanService {
         IpSpanEntity ipAddress = new IpSpanEntity(source);
         ipAddress.setIpLower(ipLongValue);
         ipAddress.setIpUpper(ipLongValue);
-        ipAddress.setScope(source.getScope());
         ipAddress.setCreatedAt(source.getCreatedAt());
-        ipAddress.setUserId(source.getUser().getId());
         ipAddress.setValidPeriod(source.getValidPeriod());
         return ipAddress;
     }

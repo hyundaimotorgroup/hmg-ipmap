@@ -44,7 +44,6 @@ public interface IpMappingMapper {
      * location} association and {@code userId} from the entity's {@code user} association.
      */
     @Mapping(target = "locationId", source = "location.id")
-    @Mapping(target = "userId", source = "user.id")
     IpMappingCacheDto entityToCache(IpMappingEntity ipMappingEntity);
 
     /**

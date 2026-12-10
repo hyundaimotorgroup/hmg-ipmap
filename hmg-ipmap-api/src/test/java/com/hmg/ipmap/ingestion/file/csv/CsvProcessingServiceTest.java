@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.context.UserContext;
 import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.common.exception.InternalServerErrorException;
 import com.hmg.ipmap.ingestion.config.IngestionUploadProperties;
@@ -52,8 +51,7 @@ class CsvProcessingServiceTest {
         batchFile.setFileName("test.csv");
         batchFile.setPath(tempCsv.getAbsolutePath());
 
-        UserContext userContext =
-                new UserContext(1L, "admin", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null);
+        UserContext userContext = new UserContext(1L, "admin", UserType.ADMIN, null);
         UserContextHolder.set(userContext);
 
         when(batchFile.getPath()).thenReturn(tempCsv.getAbsolutePath());

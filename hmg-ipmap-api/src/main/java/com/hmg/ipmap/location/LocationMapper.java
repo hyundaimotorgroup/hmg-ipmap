@@ -59,7 +59,6 @@ public interface LocationMapper {
      * @return the mapped cache DTO
      */
     @Mapping(target = "attributes", ignore = true)
-    @Mapping(target = "userId", source = "user.id")
     @Mapping(target = "parentId", source = "parent.id")
     LocationCacheDto entityToCache(LocationEntity locationEntity);
 

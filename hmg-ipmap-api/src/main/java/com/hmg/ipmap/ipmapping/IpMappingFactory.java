@@ -1,9 +1,7 @@
 package com.hmg.ipmap.ipmapping;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.ipmapping.dto.IpMappingRequestDto;
-import com.hmg.ipmap.ipmapping.exception.NotHavePivilegesException;
 import com.hmg.ipmap.ipnotation.IpNotationFactory;
 import com.hmg.ipmap.ipnotation.IpNotationType;
 import com.hmg.ipmap.ipnotation.IpSpanType;
@@ -11,8 +9,6 @@ import com.hmg.ipmap.ipnotation.NotationType;
 import com.hmg.ipmap.ipnotation.exception.IpNotationInvalidException;
 import com.hmg.ipmap.location.LocationEntity;
 import com.hmg.ipmap.location.LocationService;
-import com.hmg.ipmap.location.LocationServiceImpl;
-import com.hmg.ipmap.user.UserEntity;
 import java.net.UnknownHostException;
 import java.time.Instant;
 import java.util.Optional;
@@ -89,58 +85,24 @@ public class IpMappingFactory {
         };
     }
 
-    /**
-     * Builds a new {@link IpMappingEntity} from the given request, user, scope, and location
-     * geonameId.
-     *
-     * <p>Resolves the {@link LocationEntity} via {@link
-     * LocationServiceImpl#findLocationWithFallback(Long, UserEntity)}, using the supplied user's
-     * location fallback hierarchy. Endpoint authorization is handled separately.
-     *
-     * @param request the create request DTO
-     * @param user the authenticated user who will own the mapping
-     * @param scope the scope to assign to the entity
-     * @param geonameId the geonameId of the most-specific location in the request
-     * @return a new, unsaved {@link IpMappingEntity}
-     * @throws NotFoundException if no location can be resolved for {@code geonameId}
-     * @throws NotHavePivilegesException if the user is not allowed to reference the location
-     */
-    public IpMappingEntity buildForCreate(
-            IpMappingRequestDto request, UserEntity user, Scope scope, Long geonameId) {
+    /** Builds a new mapping, validating its notation and resolving the shared location. */
+    public IpMappingEntity buildForCreate(IpMappingRequestDto request, Long geonameId) {
         IpMappingEntity entity = ipMappingMapper.toEntity(request);
-        entity.setUser(user);
-        entity.setScope(scope);
         entity.setNotationType(determineNotationType(entity.getIpNotation()));
         entity.setCreatedAt(Instant.now());
         entity.setUpdatedAt(null);
-        entity.setLocation(resolveLocation(geonameId, user));
+        entity.setLocation(resolveLocation(geonameId));
         applyCountryIds(entity, request);
         return entity;
     }
 
-    /**
-     * Applies updated fields from {@code request} to the existing {@code entity}.
-     *
-     * <p>Resolves the location using {@code currentUser} rather than the entity's existing owner so
-     * that scope and ownership rules are evaluated against the authenticated requester (e.g. an
-     * admin acting on another user's mapping).
-     *
-     * @param entity the existing entity to mutate
-     * @param request the update request DTO
-     * @param geonameId the geonameId of the most-specific location in the request
-     * @param currentUser the authenticated user performing the update
-     * @throws NotFoundException if no location can be resolved for {@code geonameId}
-     */
-    public void applyUpdates(
-            IpMappingEntity entity,
-            IpMappingRequestDto request,
-            Long geonameId,
-            UserEntity currentUser) {
+    /** Applies request fields and resolves the shared location. */
+    public void applyUpdates(IpMappingEntity entity, IpMappingRequestDto request, Long geonameId) {
         entity.setUpdatedAt(Instant.now());
         entity.setValidPeriod(request.validPeriod());
         entity.setIpNotation(request.ipNotation());
         entity.setNotationType(determineNotationType(request.ipNotation()));
-        entity.setLocation(resolveLocation(geonameId, currentUser));
+        entity.setLocation(resolveLocation(geonameId));
         applyCountryIds(entity, request);
     }
 
@@ -148,9 +110,9 @@ public class IpMappingFactory {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private LocationEntity resolveLocation(Long geonameId, UserEntity user) {
+    private LocationEntity resolveLocation(Long geonameId) {
         return locationService
-                .findLocationWithFallback(geonameId, user)
+                .findLocationByGeonameId(geonameId)
                 .orElseThrow(
                         () ->
                                 new NotFoundException(

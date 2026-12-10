@@ -1,8 +1,6 @@
 package com.hmg.ipmap.location;
 
 import com.hmg.ipmap.cache.dto.LocationCacheDto;
-import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.exception.GlobalException;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.common.pagination.PaginationRequest;
@@ -13,10 +11,6 @@ import com.hmg.ipmap.location.dto.LocationResponseDto;
 import com.hmg.ipmap.location.enums.LocationLevel;
 import com.hmg.ipmap.location.exception.LocationAlreadyExistException;
 import com.hmg.ipmap.location.exception.LocationNotFoundException;
-import com.hmg.ipmap.user.UserEntity;
-import com.hmg.ipmap.user.UserRepository;
-import com.hmg.ipmap.user.UserService;
-import com.hmg.ipmap.user.UserServiceImpl;
 import io.micrometer.common.util.StringUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Service layer for location CRUD operations and location hierarchy resolution.
  *
  * <p>Supports creating, updating, deleting, and querying location hierarchies (continent → country
- * → subdivision → city). Enforces user-scoped access control and coordinates persistence of
- * localised names alongside location records.
+ * → subdivision → city). Enforces ADMIN-only modifications and coordinates persistence of localised
+ * names alongside location records.
  */
 @Service
 @Slf4j
@@ -53,9 +47,7 @@ public class LocationServiceImpl implements LocationService {
     private final LocationRepository locationRepository;
     private final LocationMapper locationMapper;
     private final LocationNameRepository locationNameRepository;
-    private final UserRepository userRepository;
     private final IpMappingRepository ipMappingRepository;
-    private final UserService userService;
     private final LocationNameMapper locationNameMapper;
 
     private static final String LOCATION_NOT_FOUND_MSG_BY_ID = "Location with id %s not found";
@@ -125,8 +117,6 @@ public class LocationServiceImpl implements LocationService {
 
         log.debug("Found existing location: {}", existing);
 
-        userService.checkUserAccess(UserContextHolder.get(), existing.getUser());
-
         List<LocationEntity> locationParentAndChildrenEntity =
                 locationRepository.findLocationParentAndChildren(existing.getId());
 
@@ -165,6 +155,8 @@ public class LocationServiceImpl implements LocationService {
 
         log.debug("Deleting location by location ID {}", existing.getId());
         locationRepository.deleteById(existing.getId());
+        // Flush now so @PostRemove fires before the BEFORE_COMMIT cache-sync listener.
+        locationRepository.flush();
     }
 
     @Cacheable(
@@ -266,19 +258,17 @@ public class LocationServiceImpl implements LocationService {
                                         toLocationDto(locationEntity, locationEntity.getNames())));
     }
 
-    private Map<LocationLevel, LocationDto> findByGeonameIdAndTargetUserId(
-            Long geonameId, Long targetUserId, Map<LocationLevel, LocationDto> allLocationMap) {
+    private Map<LocationLevel, LocationDto> findHierarchyByGeonameId(
+            Long geonameId, Map<LocationLevel, LocationDto> allLocationMap) {
 
         LocationEntity existing =
                 locationRepository
-                        .findLocationByGeonameIdAndUserId(geonameId, targetUserId)
+                        .findLocationByGeonameId(geonameId)
                         .orElseThrow(
                                 () ->
                                         new LocationNotFoundException(
                                                 "Location with geonameId "
                                                         + geonameId
-                                                        + " and target User Id  "
-                                                        + targetUserId
                                                         + " not found"));
 
         return locationRepository.findHierarchyWithNames(existing.getId()).stream()
@@ -295,24 +285,6 @@ public class LocationServiceImpl implements LocationService {
                                                 .findFirst()
                                                 .orElseThrow(),
                                 entity -> toLocationDto(entity, entity.getNames())));
-    }
-
-    @Override
-    public List<LocationResponseDto> findAll() {
-        List<LocationResponseDto> locationResponseDtos = new ArrayList<>();
-
-        List<LocationEntity> locationEntities =
-                locationRepository.findByIdIsNotNullAndParentIdIsNull();
-
-        for (LocationEntity locationEntity : locationEntities) {
-
-            List<LocationEntity> locationParentAndChildrenEntities =
-                    locationRepository.findLocationParentAndChildren(locationEntity.getId());
-
-            locationResponseDtos.add(buildLocationResponseDto(locationParentAndChildrenEntities));
-        }
-
-        return locationResponseDtos;
     }
 
     @Override
@@ -342,107 +314,22 @@ public class LocationServiceImpl implements LocationService {
     @Transactional
     @Override
     public Map<LocationLevel, LocationDto> create(Map<LocationLevel, LocationDto> allLocationMap) {
-        UserEntity currentUser =
-                userRepository
-                        .findById(UserContextHolder.get().id())
-                        .orElseThrow(() -> new NotFoundException(UserServiceImpl.USER_NOT_FOUND));
-        return createLocation(currentUser, allLocationMap, true);
-    }
-
-    /**
-     * Resolves locations using the supplied user's legacy owner, parent, and GLOBAL fallback.
-     *
-     * <p>The resolution user is the mapping owner for IP-location reads, or the user whose location
-     * references are being validated for writes. This method does not authorize requests.
-     *
-     * @deprecated Retained for legacy client and sub-client resolver reads. Remove client and
-     *     parent fallback routing when legacy data compatibility is retired, preserving GLOBAL
-     *     resolution.
-     */
-    @Deprecated(forRemoval = true)
-    @Override
-    public Optional<LocationEntity> findLocationWithFallback(
-            Long geonameId, UserEntity currentUser) {
-        return switch (currentUser.getUserType()) {
-            case SUB_CLIENT -> findLocationForSubClient(geonameId, currentUser);
-            case CLIENT -> findLocationForClient(geonameId, currentUser);
-            default ->
-                    locationRepository.findLocationByGeonameIdAndUserId(
-                            geonameId, currentUser.getId());
-        };
-    }
-
-    /**
-     * Resolves a location by geonameId for a CLIENT user, falling back to the GLOBAL scope when no
-     * user-owned record is found.
-     *
-     * @deprecated Retained for legacy CLIENT resolver reads. Remove this helper when legacy
-     *     client-owned location compatibility is retired; preserve GLOBAL resolution.
-     */
-    @Deprecated(forRemoval = true)
-    private Optional<LocationEntity> findLocationForClient(Long geonameId, UserEntity currentUser) {
-        // Try current user
-        Optional<LocationEntity> locationOpt =
-                locationRepository.findLocationByGeonameIdAndUserId(geonameId, currentUser.getId());
-        if (locationOpt.isPresent()) {
-            return locationOpt;
-        }
-
-        // Fallback to global scope
-        return locationRepository.findLocationByGeonameIdAndScope(geonameId, Scope.GLOBAL);
-    }
-
-    /**
-     * Resolves a location by geonameId for a SUB_CLIENT user, cascading through the user's own
-     * records, the parent user's records, and then the GLOBAL scope.
-     *
-     * @deprecated Retained for legacy SUB_CLIENT resolver reads. Remove this helper and its parent
-     *     lookup when legacy sub-client compatibility is retired; preserve GLOBAL resolution.
-     */
-    @Deprecated(forRemoval = true)
-    private Optional<LocationEntity> findLocationForSubClient(
-            Long geonameId, UserEntity currentUser) {
-        // Try current user
-        Optional<LocationEntity> locationOpt =
-                locationRepository.findLocationByGeonameIdAndUserId(geonameId, currentUser.getId());
-        if (locationOpt.isPresent()) {
-            return locationOpt;
-        }
-
-        // Try parent user
-        if (currentUser.getParent() != null) {
-            locationOpt =
-                    locationRepository.findLocationByGeonameIdAndUserId(
-                            geonameId, currentUser.getParent().getId());
-            if (locationOpt.isPresent()) {
-                return locationOpt;
-            }
-        }
-
-        // Fallback to global scope
-        return locationRepository.findLocationByGeonameIdAndScope(geonameId, Scope.GLOBAL);
+        return createLocation(allLocationMap, true);
     }
 
     @Override
-    public boolean isLocationUnchanged(LocationDto locationDto, boolean isFromLocationRequest) {
+    public Optional<LocationEntity> findLocationByGeonameId(Long geonameId) {
+        return locationRepository.findLocationByGeonameId(geonameId);
+    }
+
+    @Override
+    public boolean isLocationUnchanged(LocationDto locationDto) {
         if (locationDto == null) {
             return true;
         }
 
-        UserEntity currentUser =
-                userRepository
-                        .findById(UserContextHolder.get().id())
-                        .orElseThrow(() -> new NotFoundException(UserServiceImpl.USER_NOT_FOUND));
-
-        Optional<LocationEntity> locationEntityOpt;
-
-        if (isFromLocationRequest) {
-            locationEntityOpt =
-                    locationRepository.findLocationByGeonameIdAndUserId(
-                            locationDto.getGeonameId(), currentUser.getId());
-        } else {
-            locationEntityOpt = findLocationWithFallback(locationDto.getGeonameId(), currentUser);
-        }
+        Optional<LocationEntity> locationEntityOpt =
+                findLocationByGeonameId(locationDto.getGeonameId());
 
         if (locationEntityOpt.isEmpty()) {
             return false;
@@ -504,86 +391,9 @@ public class LocationServiceImpl implements LocationService {
         return onlyGeonameId;
     }
 
-    /**
-     * Resolves location batches with the legacy user and parent fallback routing.
-     *
-     * @deprecated Retained for legacy client and sub-client resolver reads. Remove client and
-     *     parent fallback routing when legacy data compatibility is retired, preserving GLOBAL
-     *     resolution.
-     */
-    @Deprecated(forRemoval = true)
-    @Override
-    public List<LocationEntity> findLocationByGeonameIdsWithFallback(
-            List<Long> geonameIds, UserEntity currentUser) {
-
-        return switch (currentUser.getUserType()) {
-            case SUB_CLIENT -> findLocationByGeonameIdsForSubClient(geonameIds, currentUser);
-            case CLIENT -> findLocationByGeonameIdsForClient(geonameIds, currentUser);
-            default ->
-                    locationRepository.findLocationByGeonameIdInAndUserId(
-                            geonameIds, currentUser.getId());
-        };
-    }
-
-    /**
-     * Resolves multiple locations by geonameId for a CLIENT user, falling back to the GLOBAL scope
-     * when the user has no matching records.
-     *
-     * @deprecated Retained for legacy CLIENT resolver reads. Remove this helper when legacy
-     *     client-owned location compatibility is retired; preserve GLOBAL resolution.
-     */
-    @Deprecated(forRemoval = true)
-    private List<LocationEntity> findLocationByGeonameIdsForClient(
-            List<Long> geonameIds, UserEntity currentUser) {
-        // Try current user
-        List<LocationEntity> locationEntities =
-                locationRepository.findLocationByGeonameIdInAndUserId(
-                        geonameIds, currentUser.getId());
-        if (!locationEntities.isEmpty()) {
-            return locationEntities;
-        }
-
-        // Fallback to global scope
-        return locationRepository.findLocationByGeonameIdInAndScope(geonameIds, Scope.GLOBAL);
-    }
-
-    /**
-     * Resolves multiple locations by geonameId for a SUB_CLIENT user, cascading through the user,
-     * the parent user, and the GLOBAL scope.
-     *
-     * @deprecated Retained for legacy SUB_CLIENT resolver reads. Remove this helper and its parent
-     *     lookup when legacy sub-client compatibility is retired; preserve GLOBAL resolution.
-     */
-    @Deprecated(forRemoval = true)
-    private List<LocationEntity> findLocationByGeonameIdsForSubClient(
-            List<Long> geonameIds, UserEntity currentUser) {
-        // Try current user
-        List<LocationEntity> locationEntities =
-                locationRepository.findLocationByGeonameIdInAndUserId(
-                        geonameIds, currentUser.getId());
-        if (!locationEntities.isEmpty()) {
-            return locationEntities;
-        }
-
-        // Try parent user
-        if (currentUser.getParent() != null) {
-            locationEntities =
-                    locationRepository.findLocationByGeonameIdInAndUserId(
-                            geonameIds, currentUser.getParent().getId());
-            if (!locationEntities.isEmpty()) {
-                return locationEntities;
-            }
-        }
-
-        // Fallback to global scope
-        return locationRepository.findLocationByGeonameIdInAndScope(geonameIds, Scope.GLOBAL);
-    }
-
     @Override
     public Map<LocationLevel, LocationDto> createLocation(
-            UserEntity user,
-            Map<LocationLevel, LocationDto> allLocationMap,
-            boolean isFromLocationRequest) {
+            Map<LocationLevel, LocationDto> allLocationMap, boolean isFromLocationRequest) {
         List<Long> geonameIds =
                 allLocationMap.values().stream()
                         .filter(Objects::nonNull) // filter null LocationDto values
@@ -592,7 +402,7 @@ public class LocationServiceImpl implements LocationService {
                         .toList();
 
         List<LocationEntity> locationEntities =
-                findLocationByGeonameIdsWithFallback(geonameIds, user);
+                locationRepository.findLocationByGeonameIdIn(geonameIds);
 
         boolean shouldCreateNewLocation =
                 !locationEntities.isEmpty() && locationEntities.size() != geonameIds.size();
@@ -609,21 +419,17 @@ public class LocationServiceImpl implements LocationService {
             }
 
             LocationEntity locationEntity =
-                    findLocationWithFallback(locationSmallestDto.getGeonameId(), user)
+                    findLocationByGeonameId(locationSmallestDto.getGeonameId())
                             .orElseThrow(LocationNotFoundException::new);
 
-            return findByGeonameIdAndTargetUserId(
-                    locationEntity.getGeonameId(),
-                    locationEntity.getUser().getId(),
-                    allLocationMap);
+            return findHierarchyByGeonameId(locationEntity.getGeonameId(), allLocationMap);
         }
 
-        if (!shouldCreateNewLocation
-                && isAllLocationInfoUnchanged(allLocationMap, isFromLocationRequest)) {
+        if (!shouldCreateNewLocation && isAllLocationInfoUnchanged(allLocationMap)) {
             return buildUnchangedResponse(allLocationMap, locationEntities);
         }
 
-        return saveAndPopulateLocationResponseDto(user, allLocationMap);
+        return saveAndPopulateLocationResponseDto(allLocationMap);
     }
 
     /**
@@ -642,10 +448,8 @@ public class LocationServiceImpl implements LocationService {
      * Returns {@code true} when every location component in the request (continent, country,
      * additionalLocations, city) is unchanged relative to the stored record.
      */
-    private boolean isAllLocationInfoUnchanged(
-            Map<LocationLevel, LocationDto> allLocationMap, boolean isFromLocationRequest) {
-        return allLocationMap.values().stream()
-                .allMatch(locationDto -> isLocationUnchanged(locationDto, isFromLocationRequest));
+    private boolean isAllLocationInfoUnchanged(Map<LocationLevel, LocationDto> allLocationMap) {
+        return allLocationMap.values().stream().allMatch(this::isLocationUnchanged);
     }
 
     /**
@@ -707,9 +511,7 @@ public class LocationServiceImpl implements LocationService {
      * {@link LocationResponseDto}.
      */
     private Map<LocationLevel, LocationDto> saveAndPopulateLocationResponseDto(
-            UserEntity user, Map<LocationLevel, LocationDto> allLocationMap) {
-        // Only admins can create locations (see UserType), so the scope is always GLOBAL.
-        Scope scope = UserContextHolder.get().scope();
+            Map<LocationLevel, LocationDto> allLocationMap) {
         List<Map.Entry<LocationLevel, LocationDto>> sortedEntries =
                 allLocationMap.entrySet().stream()
                         .sorted(Comparator.comparingInt(e -> e.getKey().getOrder()))
@@ -719,7 +521,7 @@ public class LocationServiceImpl implements LocationService {
         Long parentId = null;
 
         for (Map.Entry<LocationLevel, LocationDto> entry : sortedEntries) {
-            parentId = saveIfPresent(entry.getKey(), entry.getValue(), scope, parentId, user);
+            parentId = saveIfPresent(entry.getKey(), entry.getValue(), parentId);
             if (entry.getValue() != null) {
                 response.put(entry.getKey(), entry.getValue());
             }
@@ -731,8 +533,7 @@ public class LocationServiceImpl implements LocationService {
      * Persists the location DTO at the given level if non-null and returns its saved id, or the
      * existing parentId if the DTO is null.
      */
-    private Long saveIfPresent(
-            LocationLevel level, LocationDto dto, Scope scope, Long parentId, UserEntity user) {
+    private Long saveIfPresent(LocationLevel level, LocationDto dto, Long parentId) {
         if (dto == null) {
             return parentId;
         }
@@ -741,29 +542,19 @@ public class LocationServiceImpl implements LocationService {
             throw new GlobalException(
                     HttpStatus.BAD_REQUEST, "Parent Id is null or empty: " + parentId);
         }
-        Long savedId = saveLocation(dto, level, scope, parentId, user);
+        Long savedId = saveLocation(dto, level, parentId);
         dto.setId(savedId);
         return savedId;
     }
 
     /**
-     * Persists or updates a single location record, enforcing ownership checks, setting hierarchy
-     * metadata, and saving localized name rows.
+     * Persists or updates a single location record, setting hierarchy metadata, and saving
+     * localized name rows.
      */
-    private Long saveLocation(
-            LocationDto dto,
-            LocationLevel level,
-            Scope scope,
-            Long parentId,
-            UserEntity requester) {
+    private Long saveLocation(LocationDto dto, LocationLevel level, Long parentId) {
 
         Optional<LocationEntity> existLocationEntityOpt =
-                locationRepository.findLocationByGeonameIdAndUserId(
-                        dto.getGeonameId(), requester.getId());
-        existLocationEntityOpt.ifPresent(
-                locationEntity ->
-                        userService.checkUserAccess(
-                                UserContextHolder.get(), locationEntity.getUser()));
+                locationRepository.findLocationByGeonameId(dto.getGeonameId());
 
         LocationEntity locationEntity =
                 existLocationEntityOpt.orElseGet(() -> locationMapper.dtoToEntity(dto));
@@ -781,8 +572,6 @@ public class LocationServiceImpl implements LocationService {
         }
 
         locationEntity.setLocationLevel(level.name());
-        locationEntity.setUser(requester);
-        locationEntity.setScope(scope);
 
         if (parentId != null) {
             LocationEntity parent =
@@ -820,8 +609,6 @@ public class LocationServiceImpl implements LocationService {
         if (locationEntityOpt.isEmpty()) {
             throw new LocationNotFoundException("Location not found");
         }
-
-        userService.checkUserAccess(UserContextHolder.get(), locationEntityOpt.get().getUser());
 
         LocationEntity locationEntity = locationEntityOpt.get();
 

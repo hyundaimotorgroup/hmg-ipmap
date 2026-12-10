@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ipmapping.dto.IpMappingLocationDto;
 import com.hmg.ipmap.ipmapping.dto.IpMappingResponseDto;
 import com.hmg.ipmap.location.IpMappingAttributeEntity;
@@ -96,7 +95,6 @@ class IpMappingResponseBuilderTest {
         ipMappingEntity = new IpMappingEntity();
         ipMappingEntity.setId(100L);
         ipMappingEntity.setIpNotation("192.168.1.0/24");
-        ipMappingEntity.setScope(Scope.GLOBAL);
 
         Instant validPeriodInstant =
                 LocalDate.parse("2024-01-01").atStartOfDay(ZoneOffset.UTC).toInstant();
@@ -125,8 +123,6 @@ class IpMappingResponseBuilderTest {
 
         // Setup LocationNameEntity
         locationName = new LocationNameEntity();
-        LocationEntity locationEntity = new LocationEntity();
-        locationEntity.setId(5L);
         locationName.setLocationNameId(new LocationNameId(1L, "name"));
         locationName.setLocation(cityEntity);
         locationName.setName("Jakarta");
@@ -169,7 +165,7 @@ class IpMappingResponseBuilderTest {
                         entityList, List.of(), locationList, List.of());
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getAttributes()).isNull();
+        assertThat(result.getFirst().getAttributes()).isNull();
     }
 
     @Test
@@ -214,7 +210,7 @@ class IpMappingResponseBuilderTest {
                         List.of(locationName));
 
         assertThat(result).hasSize(1);
-        IpMappingLocationDto locationDto = result.get(0).getLocation();
+        IpMappingLocationDto locationDto = result.getFirst().getLocation();
         assertThat(locationDto.getContinent()).isNotNull();
         assertThat(locationDto.getCountry()).isNotNull();
         assertThat(locationDto.getCity()).isNotNull();
@@ -233,7 +229,7 @@ class IpMappingResponseBuilderTest {
                         List.of(entityWithNullLocation), List.of(), List.of(), List.of());
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getLocation()).isNotNull();
+        assertThat(result.getFirst().getLocation()).isNotNull();
     }
 
     @Test
@@ -413,7 +409,7 @@ class IpMappingResponseBuilderTest {
                         List.of(unknownLevelLocation), List.of());
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getLocation()).isNotNull();
+        assertThat(result.getFirst().getLocation()).isNotNull();
     }
 
     @Test
@@ -436,17 +432,17 @@ class IpMappingResponseBuilderTest {
                         entityList, attrs, locations, names);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getId()).isEqualTo(100L);
-        assertThat(result.get(0).getAttributes()).containsKey("TRAITS");
-        assertThat(result.get(0).getAttributes().get("TRAITS"))
+        assertThat(result.getFirst().getId()).isEqualTo(100L);
+        assertThat(result.getFirst().getAttributes()).containsKey("TRAITS");
+        assertThat(result.getFirst().getAttributes().get("TRAITS"))
                 .containsKey("autonomous_system_number");
-        assertThat(result.get(0).getAttributes()).containsKey("LOCATION");
-        assertThat(result.get(0).getAttributes().get("LOCATION")).containsKey("latitude");
-        assertThat(result.get(0).getAttributes()).containsKey("POSTAL");
-        assertThat(result.get(0).getAttributes().get("POSTAL")).containsKey("code");
-        assertThat(result.get(0).getLocation().getCity()).isNotNull();
-        assertThat(result.get(0).getLocation().getCountry()).isNotNull();
-        assertThat(result.get(0).getLocation().getContinent()).isNotNull();
-        assertThat(result.get(0).getLocation().getAdditionalLocations()).hasSize(2);
+        assertThat(result.getFirst().getAttributes()).containsKey("LOCATION");
+        assertThat(result.getFirst().getAttributes().get("LOCATION")).containsKey("latitude");
+        assertThat(result.getFirst().getAttributes()).containsKey("POSTAL");
+        assertThat(result.getFirst().getAttributes().get("POSTAL")).containsKey("code");
+        assertThat(result.getFirst().getLocation().getCity()).isNotNull();
+        assertThat(result.getFirst().getLocation().getCountry()).isNotNull();
+        assertThat(result.getFirst().getLocation().getContinent()).isNotNull();
+        assertThat(result.getFirst().getLocation().getAdditionalLocations()).hasSize(2);
     }
 }

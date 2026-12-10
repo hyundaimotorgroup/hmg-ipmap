@@ -71,7 +71,7 @@ class CacheOperationServiceTest {
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
                         CacheOpsAction.LOCATION_UPDATE,
-                        Map.of("id", "1", "pub_id", "JP", "name", "Seoul", "user_id", "1"));
+                        Map.of("id", "1", "pub_id", "JP", "name", "Seoul"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         doNothing().when(stringOperations).set(anyString(), anyString());
@@ -98,11 +98,7 @@ class CacheOperationServiceTest {
                                 "ip_upper",
                                 "3232236031",
                                 "locationId",
-                                "1",
-                                "user_id",
-                                "1",
-                                "scope",
-                                "GLOBAL"));
+                                "1"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(zSetOperations.add(anyString(), anyString(), anyDouble())).thenReturn(true);
@@ -122,8 +118,7 @@ class CacheOperationServiceTest {
         // Given
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
-                        CacheOpsAction.LOCATION_DELETE,
-                        Map.of("id", "1", "pub_id", "JP", "user_id", "1"));
+                        CacheOpsAction.LOCATION_DELETE, Map.of("id", "1", "pub_id", "JP"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(redisTemplate.delete(anyString())).thenReturn(true);
@@ -144,15 +139,7 @@ class CacheOperationServiceTest {
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
                         CacheOpsAction.IP_SPAN_DELETE,
-                        Map.of(
-                                "ip_lower",
-                                "3232235777",
-                                "ip_upper",
-                                "3232236031",
-                                "user_id",
-                                "1",
-                                "scope",
-                                "GLOBAL"));
+                        Map.of("ip_lower", "3232235777", "ip_upper", "3232236031"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(zSetOperations.remove(anyString(), anyString())).thenReturn(1L);
@@ -172,8 +159,7 @@ class CacheOperationServiceTest {
         // Given
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
-                        CacheOpsAction.LOCATION_DELETE,
-                        Map.of("id", "1", "pub_id", "JP", "user_id", "1"));
+                        CacheOpsAction.LOCATION_DELETE, Map.of("id", "1", "pub_id", "JP"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(redisTemplate.delete(anyString())).thenReturn(false);
@@ -195,15 +181,7 @@ class CacheOperationServiceTest {
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
                         CacheOpsAction.IP_SPAN_DELETE,
-                        Map.of(
-                                "ip_lower",
-                                "3232235777",
-                                "ip_upper",
-                                "3232236031",
-                                "user_id",
-                                "1",
-                                "scope",
-                                "GLOBAL"));
+                        Map.of("ip_lower", "3232235777", "ip_upper", "3232236031"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(zSetOperations.remove(anyString(), anyString())).thenReturn(null);
@@ -231,11 +209,7 @@ class CacheOperationServiceTest {
                                 "ip_upper",
                                 "3232236031",
                                 "locationId",
-                                "1",
-                                "user_id",
-                                "1",
-                                "scope",
-                                "GLOBAL"));
+                                "1"));
 
         when(cacheOperationValidator.validate(any())).thenReturn(new ArrayList<>());
         when(zSetOperations.add(anyString(), anyString(), anyDouble())).thenReturn(false);
@@ -256,7 +230,7 @@ class CacheOperationServiceTest {
         CacheOperationRequestDto requestDto =
                 createCacheOperationRequestDto(
                         CacheOpsAction.LOCATION_UPDATE,
-                        Map.of("id", "1", "pub_id", "SL", "name", "Seoul", "user_id", "1"));
+                        Map.of("id", "1", "pub_id", "SL", "name", "Seoul"));
 
         List<CacheOperationError> validationErrors =
                 Collections.singletonList(
@@ -289,7 +263,7 @@ class CacheOperationServiceTest {
                 Arrays.asList(
                         createCacheOperation(
                                 CacheOpsAction.LOCATION_UPDATE,
-                                Map.of("id", "1", "pub_id", "SL", "name", "Seoul", "user_id", "1")),
+                                Map.of("id", "1", "pub_id", "SL", "name", "Seoul")),
                         createCacheOperation(
                                 CacheOpsAction.IP_SPAN_UPDATE,
                                 Map.of(
@@ -298,11 +272,7 @@ class CacheOperationServiceTest {
                                         "ip_upper",
                                         "3232236031",
                                         "locationId",
-                                        "1",
-                                        "user_id",
-                                        "1",
-                                        "scope",
-                                        "GLOBAL")));
+                                        "1")));
 
         CacheOperationRequestDto requestDto = new CacheOperationRequestDto();
         requestDto.setOperations(operations);
@@ -329,15 +299,12 @@ class CacheOperationServiceTest {
                 Arrays.asList(
                         createCacheOperation(
                                 CacheOpsAction.LOCATION_UPDATE,
-                                Map.of("id", "1", "pub_id", "SL", "name", "Seoul", "user_id", "1")),
+                                Map.of("id", "1", "pub_id", "SL", "name", "Seoul")),
                         createCacheOperation(
                                 CacheOpsAction.LOCATION_UPDATE,
-                                Map.of(
-                                        "id", "2", "pub_id", "BSN", "name", "Busan", "user_id",
-                                        "1")),
+                                Map.of("id", "2", "pub_id", "BSN", "name", "Busan")),
                         createCacheOperation(
-                                CacheOpsAction.LOCATION_DELETE,
-                                Map.of("id", "1", "pub_id", "JP", "user_id", "1")));
+                                CacheOpsAction.LOCATION_DELETE, Map.of("id", "1", "pub_id", "JP")));
 
         CacheOperationRequestDto requestDto = new CacheOperationRequestDto();
         requestDto.setOperations(operations);

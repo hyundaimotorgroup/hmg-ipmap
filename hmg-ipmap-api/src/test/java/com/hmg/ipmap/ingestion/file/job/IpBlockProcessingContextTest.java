@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.hmg.ipmap.ingestion.file.job.model.IpBlock;
 import com.hmg.ipmap.ipmapping.IpMappingEntity;
 import com.hmg.ipmap.location.LocationEntity;
-import com.hmg.ipmap.user.UserEntity;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,26 +15,21 @@ class IpBlockProcessingContextTest {
     private static final Long GEONAME_AU = 2077456L;
     private static final Long GEONAME_UNKNOWN = 999999L;
 
-    private UserEntity user;
     private IpBlock item;
     private IpBlockProcessingContext ctx;
 
     @BeforeEach
     void setUp() {
-        user = new UserEntity();
-        user.setId(1L);
-
         item = new IpBlock();
         item.setFileDetailId(1L);
         item.setGeonameId(GEONAME_KR);
 
-        ctx = new IpBlockProcessingContext(List.of(item), user);
+        ctx = new IpBlockProcessingContext(List.of(item));
     }
 
     @Test
     void constructor_ShouldStoreIpBlockItemsAndUserEntity() {
         assertThat(ctx.getIpBlocks()).containsExactly(item);
-        assertThat(ctx.getUserEntity()).isSameAs(user);
     }
 
     @Test
@@ -115,13 +109,6 @@ class IpBlockProcessingContextTest {
         ctx.putLocation(GEONAME_KR, after);
 
         assertThat(ctx.getLocation(GEONAME_KR)).isSameAs(after);
-    }
-
-    @Test
-    void getUserEntity_ShouldReturnSameInstanceAcrossMultipleCalls() {
-        UserEntity first = ctx.getUserEntity();
-        UserEntity second = ctx.getUserEntity();
-        assertThat(first).isSameAs(second);
     }
 
     @Test

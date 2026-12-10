@@ -1,6 +1,8 @@
 package com.hmg.ipmap.common.handler;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -13,6 +15,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.hmg.ipmap.common.context.UserContext;
+import com.hmg.ipmap.common.context.UserContextHolder;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.user.UserEntity;
 import com.hmg.ipmap.user.UserServiceImpl;
@@ -51,10 +55,12 @@ class ApiKeyAuthenticationFilterTest {
 
     static class RecordingFilterChain implements FilterChain {
         boolean proceeded = false;
+        UserContext context;
 
         @Override
         public void doFilter(ServletRequest request, ServletResponse response) {
             proceeded = true;
+            context = UserContextHolder.get();
         }
     }
 
@@ -150,7 +156,7 @@ class ApiKeyAuthenticationFilterTest {
         UserEntity userEntity = mock(UserEntity.class);
         when(userEntity.getUserType()).thenReturn(userType);
 
-        when(userService.findByApiKeyAndParentIsNull("apikey-123")).thenReturn(userEntity);
+        when(userService.findByApiKey("apikey-123")).thenReturn(userEntity);
 
         when(handlerExceptionResolver.resolveException(any(), any(), any(), any()))
                 .thenReturn(null);
@@ -169,35 +175,60 @@ class ApiKeyAuthenticationFilterTest {
         verify(userType, times(1)).canAccess("/secure/resource");
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     @DisplayName("Non-public: Access Success → set UserContext and proceed chain")
-    void nonPublic_success_setsContext_andProceedsChain() throws Exception {
+    void nonPublic_success_setsContext_andProceedsChain(boolean includeLegacyHeader)
+            throws Exception {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setMethod("GET");
-        request.setRequestURI("/secure/resource");
-        request.setServletPath("/secure/resource");
+        request.setRequestURI("/api/v1/ip-location/192.168.1.1");
+        request.setServletPath("/api/v1/ip-location/192.168.1.1");
 
         request.addHeader("X-HMGIPMAP-APIKEY", "apikey-123");
+        if (includeLegacyHeader) {
+            request.addHeader("X-HMGIPMAP-SOURCEIP", "192.168.1.2");
+        }
 
         MockHttpServletResponse response = new MockHttpServletResponse();
         RecordingFilterChain chain = new RecordingFilterChain();
 
-        UserType mockType = mock(UserType.class);
-        when(mockType.canAccess("/secure/resource")).thenReturn(true);
-
         UserEntity user = mock(UserEntity.class);
         when(user.getId()).thenReturn(7L);
-        when(user.getUserType()).thenReturn(mockType);
+        when(user.getUserType()).thenReturn(UserType.CLIENT);
 
-        when(userService.findByApiKeyAndParentIsNull("apikey-123")).thenReturn(user);
+        when(userService.findByApiKey("apikey-123")).thenReturn(user);
 
         filter.doFilter(request, response, chain);
 
         assertTrue(chain.proceeded, "Filter MUST proceed when authentication & access succeed");
+        assertEquals(7L, chain.context.id());
+        assertNull(UserContextHolder.get());
         verify(handlerExceptionResolver, never()).resolveException(any(), any(), any(), any());
+    }
 
-        verify(mockType).canAccess("/secure/resource");
+    @Test
+    void nonPublic_userWithoutEndpointAccess_stopsChain() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/users");
+        request.addHeader("X-HMGIPMAP-APIKEY", "legacy-key");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        RecordingFilterChain chain = new RecordingFilterChain();
+        UserEntity user = new UserEntity();
+        user.setId(7L);
+        user.setUserType(UserType.CLIENT);
+        when(userService.findByApiKey("legacy-key")).thenReturn(user);
+
+        filter.doFilter(request, response, chain);
+
+        assertFalse(chain.proceeded);
+        verify(handlerExceptionResolver)
+                .resolveException(
+                        eq(request),
+                        eq(response),
+                        isNull(),
+                        argThat(AccessDeniedException.class::isInstance));
     }
 
     @Test

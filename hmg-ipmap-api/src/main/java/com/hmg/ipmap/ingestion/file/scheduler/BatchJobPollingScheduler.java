@@ -86,7 +86,7 @@ public class BatchJobPollingScheduler {
 
         // Provide a minimal UserContext so batch writers can resolve userId.
         // UserContextTaskDecorator propagates it from this thread to the async executor thread.
-        UserContextHolder.set(new UserContext(userId, null, null, null, null, null, null));
+        UserContextHolder.set(new UserContext(userId, null, null, null));
         try {
             asyncJobRunner.run(batchRun.getJobId(), userId);
         } finally {

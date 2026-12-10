@@ -51,7 +51,6 @@ public class DefaultIpMappingController
     protected DefaultIpMappingResponseDto toResponse(IpMappingResponseDto internal) {
         DefaultIpMappingResponseDto dto = new DefaultIpMappingResponseDto();
         dto.setId(internal.getId());
-        dto.setScope(internal.getScope());
         dto.setIpNotation(internal.getIpNotation());
         dto.setValidPeriod(internal.getValidPeriod());
         dto.setAttributes(internal.getAttributes());

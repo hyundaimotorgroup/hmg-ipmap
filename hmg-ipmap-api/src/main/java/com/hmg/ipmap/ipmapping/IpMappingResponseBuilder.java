@@ -140,7 +140,6 @@ public class IpMappingResponseBuilder {
         response.setId(ipMapping.getId());
         response.setValidPeriod(ipMapping.getValidPeriod());
         response.setIpNotation(ipMapping.getIpNotation());
-        response.setScope(ipMapping.getScope());
 
         IpMappingLocationDto locationDto =
                 buildIpMappingLocationDto(

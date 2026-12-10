@@ -7,13 +7,11 @@ import com.hmg.ipmap.iplocation.response.TemplateResponseStrategyFactory;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class IpLocationServiceImpl implements IpLocationService {
 
     private final List<IpLocationResolver> resolvers;
@@ -24,8 +22,7 @@ public class IpLocationServiceImpl implements IpLocationService {
     static {
         NOT_FOUND_MARKER = new IpLocationDomainData();
         NOT_FOUND_MARKER.setIpNotFound(true);
-        NOT_FOUND_MARKER.setIpMapping(
-                new IpMappingDomainData("__NOT_FOUND__", null, null, null, null));
+        NOT_FOUND_MARKER.setIpMapping(new IpMappingDomainData("__NOT_FOUND__", null, null, null));
     }
 
     // Caches the serialized JSON string so Spring MVC writes it directly to the response
@@ -42,10 +39,7 @@ public class IpLocationServiceImpl implements IpLocationService {
         IpLocationDomainData domainData = buildLocationDomainData(ip);
         String body =
                 strategyFactory.get(UserContextHolder.get().responseTemplate()).format(domainData);
-        return new IpLocationResult(
-                body,
-                domainData.isIpNotFound(),
-                Optional.ofNullable(domainData.getIpMapping()).map(IpMappingDomainData::getScope));
+        return new IpLocationResult(body, domainData.isIpNotFound());
     }
 
     private IpLocationDomainData buildLocationDomainData(String ip) {

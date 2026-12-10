@@ -26,7 +26,7 @@ public interface IpSpanService {
      *       prefix length
      * </ul>
      *
-     * @param ipMapping the IP mapping entity providing the notation and scope
+     * @param ipMapping the IP mapping entity providing the notation
      * @return list of unsaved IP span entities derived from the notation
      * @throws UnsupportedOperationException if the notation type is unrecognised
      */

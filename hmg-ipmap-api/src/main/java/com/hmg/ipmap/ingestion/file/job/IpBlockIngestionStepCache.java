@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * <p>During a batch step, {@link LocationEntity} objects are stable — the location phase completes
  * before the IP block phase begins, so a location resolved for geoname ID X in chunk 1 is identical
  * to the one needed in chunk 5000. Caching them here prevents repeated {@code
- * findByScopeEqualsAndGeonameIdIn} queries for geoname IDs already seen in earlier chunks.
+ * findLocationByGeonameIdIn} queries for geoname IDs already seen in earlier chunks.
  *
  * <p>Annotated with {@link StepScope} so Spring Batch creates a fresh instance at the start of each
  * step and destroys it when the step ends — no manual cache eviction is required.

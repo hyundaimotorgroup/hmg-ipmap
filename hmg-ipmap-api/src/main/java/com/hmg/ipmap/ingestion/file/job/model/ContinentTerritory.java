@@ -16,6 +16,7 @@ import lombok.experimental.SuperBuilder;
 public class ContinentTerritory extends AbstractTerritory {
     private String continentCode;
     private String continentName;
+    private Long geonameId;
 
     @Override
     public String getIdentity() {

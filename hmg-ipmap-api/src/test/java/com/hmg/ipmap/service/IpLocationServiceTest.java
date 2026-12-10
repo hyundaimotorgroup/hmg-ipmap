@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.context.UserContext;
 import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.iplocation.IpLocationResolver;
 import com.hmg.ipmap.iplocation.IpLocationResult;
@@ -41,8 +40,7 @@ class IpLocationServiceTest {
     void setUp() {
         ipLocationService =
                 new IpLocationServiceImpl(List.of(cacheResolver, dbResolver), strategyFactory);
-        UserContextHolder.set(
-                new UserContext(1L, "admin", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null));
+        UserContextHolder.set(new UserContext(1L, "admin", UserType.ADMIN, null));
         when(strategyFactory.get(any())).thenReturn(OBJECT_MAPPER::writeValueAsString);
     }
 
@@ -54,21 +52,20 @@ class IpLocationServiceTest {
     @Test
     void findLocationByIpAddress_CacheResolverSucceeds_ShouldReturnResult() {
         IpLocationDomainData domainData = new IpLocationDomainData();
-        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, Scope.GLOBAL, null, null, null));
+        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, null, null, null));
         when(cacheResolver.resolve(TEST_IP)).thenReturn(Optional.of(domainData));
 
         IpLocationResult result = ipLocationService.findLocationByIpAddress(TEST_IP);
 
         assertThat(result.body()).isNotNull();
         assertThat(result.notFound()).isFalse();
-        assertThat(result.scope()).contains(Scope.GLOBAL);
         verify(cacheResolver).resolve(TEST_IP);
     }
 
     @Test
     void findLocationByIpAddress_CacheMiss_ShouldFallbackToDbResolver() {
         IpLocationDomainData domainData = new IpLocationDomainData();
-        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, Scope.GLOBAL, null, null, null));
+        domainData.setIpMapping(new IpMappingDomainData(TEST_IP, null, null, null));
         when(cacheResolver.resolve(TEST_IP)).thenReturn(Optional.empty());
         when(dbResolver.resolve(TEST_IP)).thenReturn(Optional.of(domainData));
 
@@ -76,7 +73,6 @@ class IpLocationServiceTest {
 
         assertThat(result.body()).isNotNull();
         assertThat(result.notFound()).isFalse();
-        assertThat(result.scope()).contains(Scope.GLOBAL);
         verify(cacheResolver).resolve(TEST_IP);
         verify(dbResolver).resolve(TEST_IP);
     }
@@ -90,6 +86,5 @@ class IpLocationServiceTest {
 
         assertThat(result.notFound()).isTrue();
         assertThat(result.body()).contains("__NOT_FOUND__");
-        assertThat(result.scope()).isEmpty();
     }
 }

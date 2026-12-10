@@ -1,12 +1,8 @@
 package com.hmg.ipmap.location;
 
-import com.hmg.ipmap.common.enums.Scope;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -84,24 +80,13 @@ public interface LocationRepository
     Optional<LocationEntity> findByLocationCodeAndLocationLevel(
             String locationCode, String locationLevel);
 
-    Page<LocationEntity> findAll(Specification<LocationEntity> spec, Pageable pageable);
-
-    List<LocationEntity> findByScopeEqualsAndGeonameIdIn(Scope scope, Collection<Long> geonameIds);
-
     List<LocationEntity> findByParent(LocationEntity parent);
 
-    Optional<LocationEntity> findLocationByGeonameIdAndScope(Long geonameId, Scope scope);
+    Optional<LocationEntity> findLocationByGeonameId(Long geonameId);
 
-    List<LocationEntity> findByScopeEqualsAndLocationCodeIn(
-            Scope scope, Collection<String> locationCodes);
+    List<LocationEntity> findLocationByGeonameIdIn(Collection<Long> geonameIds);
 
-    List<LocationEntity> findLocationByGeonameIdInAndUserId(
-            Collection<Long> geonameIds, Long userId);
-
-    Optional<LocationEntity> findLocationByGeonameIdAndUserId(Long geonameId, Long userId);
-
-    List<LocationEntity> findLocationByGeonameIdInAndScope(
-            Collection<Long> geonameIds, Scope scope);
+    List<LocationEntity> findByLocationCodeIn(Collection<String> locationCodes);
 
     /**
      * Returns the IDs of all ancestors (including the node itself) by using the {@code path_ids}

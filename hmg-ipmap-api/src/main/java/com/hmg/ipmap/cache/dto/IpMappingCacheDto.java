@@ -1,7 +1,6 @@
 package com.hmg.ipmap.cache.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.hmg.ipmap.common.enums.Scope;
 import com.univocity.parsers.annotations.Parsed;
 import java.util.List;
 import lombok.Data;
@@ -28,19 +27,13 @@ public class IpMappingCacheDto {
     private String representedCountryGeonameId;
 
     @Parsed(index = 6)
-    private Scope scope;
-
-    @Parsed(index = 7)
     private Long updatedAt;
 
-    @Parsed(index = 8)
+    @Parsed(index = 7)
     private Long validPeriod;
 
-    @Parsed(index = 9)
+    @Parsed(index = 8)
     private long locationId;
-
-    @Parsed(index = 10)
-    private long userId;
 
     @JsonIgnore private List<IpMappingAttributeCacheDto> attributeDtos;
     @JsonIgnore private LocationCacheDto locationDto;

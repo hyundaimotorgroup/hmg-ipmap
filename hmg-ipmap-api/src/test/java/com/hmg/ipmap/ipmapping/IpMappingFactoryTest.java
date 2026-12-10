@@ -4,12 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.ipmapping.dto.IpMappingRequestDto;
 import com.hmg.ipmap.ipnotation.IpNotationFactory;
@@ -160,13 +158,10 @@ class IpMappingFactoryTest {
                     .thenReturn(Optional.of(IpNotationType.IP_SINGLE));
 
             LocationEntity location = new LocationEntity();
-            when(locationService.findLocationWithFallback(100L, user))
-                    .thenReturn(Optional.of(location));
+            when(locationService.findLocationByGeonameId(100L)).thenReturn(Optional.of(location));
 
-            IpMappingEntity result = factory.buildForCreate(request, user, Scope.GLOBAL, 100L);
+            IpMappingEntity result = factory.buildForCreate(request, 100L);
 
-            assertThat(result.getUser()).isEqualTo(user);
-            assertThat(result.getScope()).isEqualTo(Scope.GLOBAL);
             assertThat(result.getNotationType()).isEqualTo(NotationType.SINGLE);
             assertThat(result.getCreatedAt()).isNotNull();
             assertThat(result.getUpdatedAt()).isNull();
@@ -175,7 +170,6 @@ class IpMappingFactoryTest {
 
         @Test
         void locationNotFound_throwsNotFoundException() {
-            UserEntity user = new UserEntity();
             IpMappingRequestDto request =
                     new IpMappingRequestDto(
                             "1.2.3.4", null, null, new DefaultLocationRequestDto(), null, null);
@@ -185,17 +179,14 @@ class IpMappingFactoryTest {
             when(ipMappingMapper.toEntity(request)).thenReturn(blankEntity);
             when(ipNotationFactory.determineIpNotationType(any()))
                     .thenReturn(Optional.of(IpNotationType.IP_SINGLE));
-            when(locationService.findLocationWithFallback(any(), any()))
-                    .thenReturn(Optional.empty());
+            when(locationService.findLocationByGeonameId(any())).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> factory.buildForCreate(request, user, Scope.GLOBAL, 999L))
+            assertThatThrownBy(() -> factory.buildForCreate(request, 999L))
                     .isInstanceOf(NotFoundException.class);
         }
 
         @Test
         void registeredAndRepresentedCountryIds_areApplied() {
-            UserEntity user = new UserEntity();
-
             LocationDto country = new LocationDto();
             country.setGeonameId(200L);
 
@@ -210,10 +201,10 @@ class IpMappingFactoryTest {
             when(ipMappingMapper.toEntity(request)).thenReturn(blankEntity);
             when(ipNotationFactory.determineIpNotationType(any()))
                     .thenReturn(Optional.of(IpNotationType.IP_SINGLE));
-            when(locationService.findLocationWithFallback(any(), any()))
+            when(locationService.findLocationByGeonameId(any()))
                     .thenReturn(Optional.of(new LocationEntity()));
 
-            IpMappingEntity result = factory.buildForCreate(request, user, Scope.CLIENT, 200L);
+            IpMappingEntity result = factory.buildForCreate(request, 200L);
 
             assertThat(result.getRegisteredCountryGeonameId()).isEqualTo(201L);
             assertThat(result.getRepresentedCountryGeonameId()).isEqualTo(202L);
@@ -241,10 +232,10 @@ class IpMappingFactoryTest {
             when(ipNotationFactory.determineIpNotationType("10.0.0.1"))
                     .thenReturn(Optional.of(IpNotationType.IP_SINGLE));
             LocationEntity newLocation = new LocationEntity();
-            when(locationService.findLocationWithFallback(null, currentUser))
+            when(locationService.findLocationByGeonameId(null))
                     .thenReturn(Optional.of(newLocation));
 
-            factory.applyUpdates(entity, request, null, currentUser);
+            factory.applyUpdates(entity, request, null);
 
             assertThat(entity.getUpdatedAt()).isNotNull();
             assertThat(entity.getValidPeriod()).isEqualTo(newValidPeriod);
@@ -261,7 +252,6 @@ class IpMappingFactoryTest {
             currentUser.setId(99L);
 
             IpMappingEntity entity = new IpMappingEntity();
-            entity.setUser(entityOwner);
 
             IpMappingRequestDto request =
                     new IpMappingRequestDto(
@@ -269,13 +259,13 @@ class IpMappingFactoryTest {
 
             when(ipNotationFactory.determineIpNotationType(any()))
                     .thenReturn(Optional.of(IpNotationType.IP_SINGLE));
-            when(locationService.findLocationWithFallback(any(), eq(currentUser)))
+            when(locationService.findLocationByGeonameId(any()))
                     .thenReturn(Optional.of(new LocationEntity()));
 
-            factory.applyUpdates(entity, request, 50L, currentUser);
+            factory.applyUpdates(entity, request, 50L);
 
             // should use currentUser (id=99), not entityOwner (id=1)
-            verify(locationService).findLocationWithFallback(50L, currentUser);
+            verify(locationService).findLocationByGeonameId(50L);
         }
     }
 }

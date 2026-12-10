@@ -46,6 +46,7 @@ public interface DefaultLocationMapper {
 
     @Mapping(target = "continentCode", source = "continentCode")
     @Mapping(target = "continentName", source = "continentName")
+    @Mapping(target = "geonameId", source = "continentGeonameId")
     ContinentTerritory toContinent(DefaultLocationDto dto);
 
     @Mapping(target = "countryIsoCode", source = "countryCode")

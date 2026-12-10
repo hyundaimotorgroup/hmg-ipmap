@@ -1,6 +1,5 @@
 package com.hmg.ipmap.ingestion.file.job;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ingestion.file.job.error.ErrorCollector;
 import com.hmg.ipmap.ingestion.file.job.model.IpBlock;
 import com.hmg.ipmap.ingestion.file.job.model.IpBlockAttribute;
@@ -51,8 +50,7 @@ public class IpBlockIngestionServiceImpl implements IpBlockIngestionService {
     @Override
     public void registerIpBlocks(List<IpBlock> ipBlocks) {
         log.debug("Start processing {} ip blocks", ipBlocks.size());
-        IpBlockProcessingContext ctx =
-                new IpBlockProcessingContext(ipBlocks, jobParameter.getExecutor());
+        IpBlockProcessingContext ctx = new IpBlockProcessingContext(ipBlocks);
         try {
             ingestionCacheService.preloadCache(ctx);
             executeBatchIpBlock(ctx);
@@ -126,7 +124,7 @@ public class IpBlockIngestionServiceImpl implements IpBlockIngestionService {
         }
         IpMappingEntity existing = ctx.getIpMapping(ipBlock.getNetwork());
         if (existing == null) {
-            toInsert.add(buildIpMappingEntity(ipBlock, ctx, location));
+            toInsert.add(buildIpMappingEntity(ipBlock, location));
         } else if (isIpBlockUpdateNeeded(existing, location, ipBlock)) {
             existing.setLocation(location);
             existing.setRegisteredCountryGeonameId(ipBlock.getRegisteredCountryGeonameId());
@@ -138,12 +136,10 @@ public class IpBlockIngestionServiceImpl implements IpBlockIngestionService {
     }
 
     private @NonNull IpMappingEntity buildIpMappingEntity(
-            IpBlock ipBlock, IpBlockProcessingContext ctx, LocationEntity location) {
+            IpBlock ipBlock, LocationEntity location) {
         IpMappingEntity ipEntity = new IpMappingEntity();
         ipEntity.setNotationType(NotationType.CIDR);
         ipEntity.setCreatedAt(jobParameter.getJobRunDate());
-        ipEntity.setScope(Scope.GLOBAL);
-        ipEntity.setUser(ctx.getUserEntity());
         ipEntity.setLocation(location);
         ipEntity.setIpNotation(ipBlock.getNetwork());
         ipEntity.setRegisteredCountryGeonameId(ipBlock.getRegisteredCountryGeonameId());

@@ -34,8 +34,8 @@ public class UserController {
     private final UserService service;
 
     @Operation(
-            summary = "Get All users",
-            description = "Fetch all users",
+            summary = "Get CLIENT users",
+            description = "ADMIN only. Fetch CLIENT accounts with pagination.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -60,7 +60,7 @@ public class UserController {
 
     @Operation(
             summary = "Get user details",
-            description = "Get user details",
+            description = "ADMIN only. Get CLIENT account details; ADMIN records return 404.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -82,7 +82,7 @@ public class UserController {
 
     @Operation(
             summary = "Add a new user",
-            description = "Add a new user",
+            description = "ADMIN only. Create a CLIENT account.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -111,7 +111,7 @@ public class UserController {
 
     @Operation(
             summary = "Update a user",
-            description = "Update a user",
+            description = "ADMIN only. Update a CLIENT account; ADMIN records return 404.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
@@ -137,13 +137,13 @@ public class UserController {
             })
     @PutMapping("/{id}")
     public UserResponseDto update(
-            @Valid @PathVariable Long id, @RequestBody UserRequestDto source) {
+            @Valid @PathVariable Long id, @Valid @RequestBody UserRequestDto source) {
         return service.update(id, source);
     }
 
     @Operation(
             summary = "Delete a user",
-            description = "Delete a user from system",
+            description = "ADMIN only. Delete a CLIENT account; ADMIN records return 404.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",

@@ -6,7 +6,6 @@ import com.hmg.ipmap.cache.dto.IpSpanCacheDto;
 import com.hmg.ipmap.cache.dto.LocationCacheDto;
 import com.hmg.ipmap.cache.dto.LocationNameCacheDto;
 import com.hmg.ipmap.cache.exception.CacheDataCorruptedException;
-import com.hmg.ipmap.common.enums.Scope;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -27,10 +26,8 @@ public class CacheDtoParser {
             IpSpanCacheDto dto = new IpSpanCacheDto();
             dto.setIpUpper(tokenRequiredLong(t, 0));
             dto.setIpMappingId(tokenRequiredLong(t, 1));
-            dto.setScope(tokenEnum(t, 2, Scope.class));
-            dto.setCreatedAt(tokenRequiredLong(t, 3));
-            dto.setUserId(tokenRequiredLong(t, 4));
-            dto.setValidPeriod(tokenLong(t, 5));
+            dto.setCreatedAt(tokenRequiredLong(t, 2));
+            dto.setValidPeriod(tokenLong(t, 3));
             return dto;
         } catch (IllegalArgumentException e) {
             log.error("Unable to parse ip_span cache data. data={}", csv, e);
@@ -50,11 +47,9 @@ public class CacheDtoParser {
         dto.setNotationType(tokenString(t, 3));
         dto.setRegisteredCountryGeonameId(tokenString(t, 4));
         dto.setRepresentedCountryGeonameId(tokenString(t, 5));
-        dto.setScope(tokenEnum(t, 6, Scope.class));
-        dto.setUpdatedAt(tokenLong(t, 7));
-        dto.setValidPeriod(tokenLong(t, 8));
-        dto.setLocationId(tokenLong(t, 9));
-        dto.setUserId(tokenLong(t, 10));
+        dto.setUpdatedAt(tokenLong(t, 6));
+        dto.setValidPeriod(tokenLong(t, 7));
+        dto.setLocationId(tokenLong(t, 8));
         return dto;
     }
 
@@ -81,8 +76,6 @@ public class CacheDtoParser {
         dto.setLocationCode(tokenString(t, 3));
         dto.setLocationLevel(tokenString(t, 4));
         dto.setParentId(tokenLong(t, 5));
-        dto.setUserId(tokenLong(t, 6));
-        dto.setScope(tokenEnum(t, 7, Scope.class));
         return dto;
     }
 
@@ -119,11 +112,6 @@ public class CacheDtoParser {
     private static Long tokenLong(String[] tokens, int index) {
         if (index >= tokens.length || StringUtils.isBlank(tokens[index])) return null;
         return Long.parseLong(tokens[index]);
-    }
-
-    private static <E extends Enum<E>> E tokenEnum(String[] tokens, int index, Class<E> type) {
-        if (index >= tokens.length || StringUtils.isBlank(tokens[index])) return null;
-        return Enum.valueOf(type, tokens[index]);
     }
 
     private static String tokenString(String[] tokens, int index) {

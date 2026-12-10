@@ -13,10 +13,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.hmg.ipmap.common.config.IpSpanProperties;
-import com.hmg.ipmap.common.context.UserContext;
-import com.hmg.ipmap.common.context.UserContextHolder;
-import com.hmg.ipmap.common.enums.Scope;
-import com.hmg.ipmap.common.enums.UserType;
 import com.hmg.ipmap.common.exception.NotFoundException;
 import com.hmg.ipmap.common.pagination.PaginationRequest;
 import com.hmg.ipmap.common.pagination.PaginationResponse;
@@ -37,12 +33,9 @@ import com.hmg.ipmap.location.LocationServiceImpl;
 import com.hmg.ipmap.location.dto.DefaultLocationRequestDto;
 import com.hmg.ipmap.location.dto.LocationDto;
 import com.hmg.ipmap.location.enums.DefaultLocationLevel;
-import com.hmg.ipmap.user.UserEntity;
-import com.hmg.ipmap.user.UserService;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,6 +45,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class IpMappingServiceTest {
@@ -59,7 +53,6 @@ class IpMappingServiceTest {
     @Mock private IpMappingRepository ipMappingRepository;
     @Mock private IpMappingMapper ipMappingMapper;
     @Mock private LocationServiceImpl locationService;
-    @Mock private UserService userService;
 
     @Mock
     @SuppressWarnings("unused")
@@ -75,21 +68,6 @@ class IpMappingServiceTest {
 
     @InjectMocks private IpMappingServiceImpl service;
 
-    private UserEntity user;
-
-    @BeforeEach
-    void baseSetup() {
-        user = new UserEntity();
-        user.setId(1L);
-        UserContextHolder.set(
-                new UserContext(1L, "user", UserType.ADMIN, "1.2.3.4", Scope.GLOBAL, null, null));
-    }
-
-    @AfterEach
-    void cleanup() {
-        UserContextHolder.clear();
-    }
-
     // ========================================================================
     // searchWithPagination
     // ========================================================================
@@ -97,12 +75,12 @@ class IpMappingServiceTest {
     class SearchWithPaginationTests {
 
         @Test
-        void adminScope_usesGlobalScope() {
+        void adminScope_returnsAllData() {
             IpMappingEntity entity = new IpMappingEntity();
             entity.setId(1L);
             Page<IpMappingEntity> page = new PageImpl<>(List.of(entity));
 
-            when(ipMappingRepository.findAllByScope(eq(Scope.GLOBAL), any())).thenReturn(page);
+            when(ipMappingRepository.findAll(any(Pageable.class))).thenReturn(page);
             when(ipMappingAttributeService.fetchByIpMappingIds(any())).thenReturn(List.of());
             when(locationRepository.findLocationRecursiveBatch(any())).thenReturn(List.of());
             when(locationNameRepository.findAllByLocationIdIn(any())).thenReturn(List.of());
@@ -113,6 +91,7 @@ class IpMappingServiceTest {
                     service.searchWithPagination(new PaginationRequest(0, 10));
 
             assertThat(result.content()).hasSize(1);
+            verify(ipMappingRepository).findAll(any(Pageable.class));
         }
     }
 
@@ -126,7 +105,6 @@ class IpMappingServiceTest {
         void success() {
             IpMappingEntity entity = new IpMappingEntity();
             entity.setId(10L);
-            entity.setUser(user);
 
             when(ipMappingRepository.findById(10L)).thenReturn(Optional.of(entity));
             when(ipMappingAttributeService.fetchByIpMappingIds(any())).thenReturn(List.of());
@@ -168,13 +146,11 @@ class IpMappingServiceTest {
             when(req.representedCountryGeonameId()).thenReturn(null);
             when(req.registeredCountryGeonameId()).thenReturn(null);
 
-            when(userService.getEntityById(1L)).thenReturn(user);
-
-            when(locationService.createLocation(any(UserEntity.class), any(Map.class), eq(false)))
+            when(locationService.createLocation(any(Map.class), eq(false)))
                     .thenReturn(Map.of(DefaultLocationLevel.CITY, city));
 
             IpMappingEntity entity = new IpMappingEntity();
-            when(ipMappingFactory.buildForCreate(any(), any(), any(), any())).thenReturn(entity);
+            when(ipMappingFactory.buildForCreate(any(), any())).thenReturn(entity);
 
             when(ipMappingRepository.save(any()))
                     .thenAnswer(
@@ -190,7 +166,7 @@ class IpMappingServiceTest {
 
             assertThat(result).isNotNull();
             verify(ipMappingFactory).validateIpNotation("1.1.1.1");
-            verify(ipMappingFactory).buildForCreate(any(), eq(user), eq(Scope.GLOBAL), any());
+            verify(ipMappingFactory).buildForCreate(any(), any());
             verify(ipMappingAttributeService).replaceAttributes(eq(req), any());
             verify(ipSpanService).updateIpSpans(any());
         }
@@ -216,20 +192,16 @@ class IpMappingServiceTest {
             when(req.registeredCountryGeonameId()).thenReturn(null);
 
             IpMappingEntity entity = new IpMappingEntity();
-            entity.setUser(user);
-
-            when(userService.getEntityById(1L)).thenReturn(user);
             when(ipMappingRepository.findById(10L)).thenReturn(Optional.of(entity));
-            when(locationService.createLocation(any(), any(Map.class), eq(false)))
-                    .thenReturn(Map.of());
+            when(locationService.createLocation(any(Map.class), eq(false))).thenReturn(Map.of());
 
-            when(ipMappingRepository.save(entity)).thenReturn(entity);
+            when(ipMappingRepository.saveAndFlush(entity)).thenReturn(entity);
             when(ipMappingMapper.reqDtoToRespDto(req)).thenReturn(new IpMappingResponseDto());
 
             IpMappingResponseDto dto = service.update(10L, req);
             assertThat(dto).isNotNull();
             verify(ipMappingFactory).validateIpNotation("1.1.1.1");
-            verify(ipMappingFactory).applyUpdates(eq(entity), eq(req), any(), eq(user));
+            verify(ipMappingFactory).applyUpdates(eq(entity), eq(req), any());
         }
     }
 
@@ -242,7 +214,6 @@ class IpMappingServiceTest {
         @Test
         void success() {
             IpMappingEntity entity = new IpMappingEntity();
-            entity.setUser(user);
 
             when(ipMappingRepository.findById(10L)).thenReturn(Optional.of(entity));
 
@@ -270,7 +241,7 @@ class IpMappingServiceTest {
 
         @Test
         void multipleChunks() {
-            when(ipMappingRepository.findWithUserInRange(anyLong(), anyLong(), any()))
+            when(ipMappingRepository.findInRange(anyLong(), anyLong(), any()))
                     .thenReturn(List.of(entity(1), entity(2)))
                     .thenReturn(List.of(entity(3)))
                     .thenReturn(List.of());

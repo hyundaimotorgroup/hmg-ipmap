@@ -1,6 +1,5 @@
 package com.hmg.ipmap.iplocation;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.iplocation.dto.IpLocationDomainData;
 import com.hmg.ipmap.iplocation.dto.IpMappingDomainData;
 import com.hmg.ipmap.ipmapping.dto.IpMappingResponseDto;
@@ -13,7 +12,7 @@ public class IpLocationDomainDataAssembler {
 
     private final IpLocationMapper ipLocationMapper;
 
-    public IpLocationDomainData assemble(IpMappingResponseDto dto, String ip, Scope scope) {
+    public IpLocationDomainData assemble(IpMappingResponseDto dto, String ip) {
         IpLocationDomainData domainData =
                 ipLocationMapper.ipMappingDtoToIpLocationDto(dto.getLocation());
         if (domainData == null) {
@@ -21,7 +20,7 @@ public class IpLocationDomainDataAssembler {
         }
         domainData.setIpMapping(
                 new IpMappingDomainData(
-                        ip, scope, null, dto.getRepresentedCountry(), dto.getRegisteredCountry()));
+                        ip, null, dto.getRepresentedCountry(), dto.getRegisteredCountry()));
 
         if (dto.getAttributes() != null && !dto.getAttributes().isEmpty()) {
             domainData.getIpMapping().setAttributes(dto.getAttributes());

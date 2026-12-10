@@ -14,13 +14,7 @@ public enum UserType {
                     ApiPaths.ADMIN_OPS,
                     ApiPaths.BATCH_FILE_IMPORTS,
                     ApiPaths.CACHE_OPS)),
-    CLIENT(Set.of(ApiPaths.IP_LOCATION)),
-    /**
-     * @deprecated Retained for existing sub-client authentication and reads; scheduled for removal
-     *     when the legacy parent/source-IP model is retired. New sub-clients cannot be created.
-     */
-    @Deprecated(forRemoval = true)
-    SUB_CLIENT(Set.of(ApiPaths.IP_LOCATION));
+    CLIENT(Set.of(ApiPaths.IP_LOCATION));
 
     private final Set<String> allowedEndpoints;
     private static final AntPathMatcher matcher = new AntPathMatcher();

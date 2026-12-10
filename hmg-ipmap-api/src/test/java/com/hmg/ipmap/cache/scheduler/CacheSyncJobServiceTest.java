@@ -50,7 +50,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(5);
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(pendingJobs);
 
@@ -68,7 +68,8 @@ class CacheSyncJobServiceTest {
 
         // Verify repository interactions
         verify(cacheSyncJobRepository)
-                .findByStatusOrderByCreatedAtAsc(CacheSyncJobStatus.PENDING, expectedPageRequest);
+                .findByStatusOrderByCreatedAtAscIdAsc(
+                        CacheSyncJobStatus.PENDING, expectedPageRequest);
         verify(cacheSyncJobRepository).saveAllAndFlush(pendingJobs);
     }
 
@@ -78,7 +79,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> emptyList = Collections.emptyList();
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(emptyList);
 
@@ -91,7 +92,8 @@ class CacheSyncJobServiceTest {
 
         // Verify fetch was called but save was NOT called
         verify(cacheSyncJobRepository)
-                .findByStatusOrderByCreatedAtAsc(CacheSyncJobStatus.PENDING, expectedPageRequest);
+                .findByStatusOrderByCreatedAtAscIdAsc(
+                        CacheSyncJobStatus.PENDING, expectedPageRequest);
         verify(cacheSyncJobRepository, never()).saveAllAndFlush(anyList());
     }
 
@@ -104,7 +106,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(10);
         PageRequest expectedPageRequest = PageRequest.of(0, customBatchSize);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(pendingJobs);
 
@@ -114,7 +116,7 @@ class CacheSyncJobServiceTest {
         // Assert - Verify correct PageRequest was used
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(cacheSyncJobRepository)
-                .findByStatusOrderByCreatedAtAsc(
+                .findByStatusOrderByCreatedAtAscIdAsc(
                         eq(CacheSyncJobStatus.PENDING), pageableCaptor.capture());
 
         Pageable capturedPageable = pageableCaptor.getValue();
@@ -128,7 +130,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(3);
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(pendingJobs);
 
@@ -150,7 +152,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> singleJob = createPendingJobs(1);
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(singleJob);
 
@@ -172,7 +174,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> fullBatch = createPendingJobs(batchSize);
         PageRequest expectedPageRequest = PageRequest.of(0, batchSize);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(fullBatch);
 
@@ -195,7 +197,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(2);
         PageRequest pageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, pageRequest))
                 .thenReturn(pendingJobs);
 
@@ -204,13 +206,13 @@ class CacheSyncJobServiceTest {
 
         // Assert - Verify only PENDING status is queried
         verify(cacheSyncJobRepository)
-                .findByStatusOrderByCreatedAtAsc(
+                .findByStatusOrderByCreatedAtAscIdAsc(
                         eq(CacheSyncJobStatus.PENDING), any(Pageable.class));
         verify(cacheSyncJobRepository, never())
-                .findByStatusOrderByCreatedAtAsc(
+                .findByStatusOrderByCreatedAtAscIdAsc(
                         eq(CacheSyncJobStatus.PROCESSING), any(Pageable.class));
         verify(cacheSyncJobRepository, never())
-                .findByStatusOrderByCreatedAtAsc(
+                .findByStatusOrderByCreatedAtAscIdAsc(
                         eq(CacheSyncJobStatus.COMPLETED), any(Pageable.class));
     }
 
@@ -220,7 +222,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(4);
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(pendingJobs);
 
@@ -237,7 +239,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> emptyList = Collections.emptyList();
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(emptyList);
 
@@ -255,7 +257,7 @@ class CacheSyncJobServiceTest {
         List<CacheSyncJobEntity> pendingJobs = createPendingJobs(3);
         PageRequest expectedPageRequest = PageRequest.of(0, DEFAULT_BATCH_SIZE);
 
-        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAsc(
+        when(cacheSyncJobRepository.findByStatusOrderByCreatedAtAscIdAsc(
                         CacheSyncJobStatus.PENDING, expectedPageRequest))
                 .thenReturn(pendingJobs);
 

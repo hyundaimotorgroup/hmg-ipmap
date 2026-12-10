@@ -1,6 +1,5 @@
 package com.hmg.ipmap.ingestion.file.job;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ingestion.file.job.error.ErrorCollector;
 import com.hmg.ipmap.ingestion.file.job.model.BaseLocation;
 import com.hmg.ipmap.ingestion.file.job.model.CityTerritory;
@@ -18,10 +17,11 @@ import com.hmg.ipmap.location.LocationNameRepository;
 import com.hmg.ipmap.location.LocationRepository;
 import com.hmg.ipmap.location.LocationService;
 import com.hmg.ipmap.location.enums.DefaultLocationLevel;
-import com.hmg.ipmap.user.UserEntity;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -37,27 +37,23 @@ public class DefaultLocationIngestionServiceImpl
     private final LocationRepository locationRepository;
     private final LocationNameRepository locationNameRepository;
     private final BatchFileDetailRepository batchFileDetailRepository;
-    private final JobParameter jobParameter;
     private final LocationService locationService;
     private final IngestionCacheService ingestionCacheService;
 
     @Override
     public void registerLocation(List<DefaultLocation> locations) {
         log.debug("Register {} locations", locations.size());
-        UserEntity user = jobParameter.getExecutor();
 
         LocationProcessingContext<DefaultLocation> context =
-                new LocationProcessingContext<>(locations, user);
+                new LocationProcessingContext<>(locations);
         ingestionCacheService.preloadCache(context);
 
-        locations.forEach(location -> registerLocation(location, user, context));
+        locations.forEach(location -> registerLocation(location, context));
         batchUpdateToSuccess(locations);
     }
 
     private void registerLocation(
-            DefaultLocation location,
-            UserEntity user,
-            LocationProcessingContext<DefaultLocation> context) {
+            DefaultLocation location, LocationProcessingContext<DefaultLocation> context) {
         String level = location.determineAndGetLevel();
         if (level == null) {
             ErrorCollector.add(location.getFileDetailId(), "The data is unknown");
@@ -66,116 +62,110 @@ public class DefaultLocationIngestionServiceImpl
 
         switch (DefaultLocationLevel.valueOf(level)) {
             case COUNTRY -> {
-                LocationEntity continent =
-                        findOrSaveContinent(location.getContinent(), user, context);
-                findOrSaveCountry(location.getCountry(), continent, user, context);
+                LocationEntity continent = findOrSaveContinent(location.getContinent(), context);
+                findOrSaveCountry(location.getCountry(), continent, context);
             }
             case REGION -> {
-                LocationEntity continent =
-                        findOrSaveContinent(location.getContinent(), user, context);
+                LocationEntity continent = findOrSaveContinent(location.getContinent(), context);
                 LocationEntity country =
-                        findOrSaveCountry(location.getCountry(), continent, user, context);
-                findOrSaveRegion(location.getRegion(), country, user, context);
+                        findOrSaveCountry(location.getCountry(), continent, context);
+                findOrSaveRegion(location.getRegion(), country, context);
             }
             case CITY -> {
-                LocationEntity continent =
-                        findOrSaveContinent(location.getContinent(), user, context);
+                LocationEntity continent = findOrSaveContinent(location.getContinent(), context);
                 LocationEntity country =
-                        findOrSaveCountry(location.getCountry(), continent, user, context);
+                        findOrSaveCountry(location.getCountry(), continent, context);
                 LocationEntity parent =
                         location.getRegion() != null
-                                ? findOrSaveRegion(location.getRegion(), country, user, context)
+                                ? findOrSaveRegion(location.getRegion(), country, context)
                                 : country;
-                findOrSaveCity(location.getCity(), parent, user, context);
+                findOrSaveCity(location.getCity(), parent, context);
             }
             default -> ErrorCollector.add(location.getFileDetailId(), "The data is unknown");
         }
     }
 
     private LocationEntity findOrSaveContinent(
-            ContinentTerritory continent,
-            UserEntity user,
-            LocationProcessingContext<DefaultLocation> context) {
-        String key =
-                LocationIdentity.of(DefaultLocationLevel.CONTINENT, continent.getContinentCode());
-        LocationEntity cached = context.getLocationCache().get(key);
-        if (cached != null) {
-            saveLocationName(cached.getId(), continent.getContinentName(), context);
-            return cached;
-        }
-        LocationEntity entity =
-                locationRepository
-                        .findByLocationCodeAndLocationLevel(
-                                continent.getContinentCode(), DefaultLocationLevel.CONTINENT.name())
-                        .orElseGet(() -> saveNew(LocationEntityFactory.of(continent, user)));
-        context.getLocationCache().put(key, entity);
-        saveLocationName(entity.getId(), continent.getContinentName(), context);
-        return entity;
+            ContinentTerritory continent, LocationProcessingContext<DefaultLocation> context) {
+        return findOrSave(
+                DefaultLocationLevel.CONTINENT,
+                continent.getContinentCode(),
+                continent.getGeonameId(),
+                continent.getContinentName(),
+                () -> LocationEntityFactory.of(continent),
+                context);
     }
 
     private LocationEntity findOrSaveCountry(
             CountryTerritory country,
             LocationEntity parent,
-            UserEntity user,
             LocationProcessingContext<DefaultLocation> context) {
-        String key = LocationIdentity.of(DefaultLocationLevel.COUNTRY, country.getCountryIsoCode());
-        LocationEntity cached = context.getLocationCache().get(key);
-        if (cached != null) {
-            saveLocationName(cached.getId(), country.getCountryName(), context);
-            return cached;
-        }
-        LocationEntity entity =
-                locationRepository
-                        .findByLocationCodeAndLocationLevel(
-                                country.getCountryIsoCode(), DefaultLocationLevel.COUNTRY.name())
-                        .orElseGet(() -> saveNew(LocationEntityFactory.of(country, parent, user)));
-        context.getLocationCache().put(key, entity);
-        saveLocationName(entity.getId(), country.getCountryName(), context);
-        return entity;
+        return findOrSave(
+                DefaultLocationLevel.COUNTRY,
+                country.getCountryIsoCode(),
+                country.getGeonameId(),
+                country.getCountryName(),
+                () -> LocationEntityFactory.of(country, parent),
+                context);
     }
 
     private LocationEntity findOrSaveRegion(
             RegionTerritory region,
             LocationEntity parent,
-            UserEntity user,
             LocationProcessingContext<DefaultLocation> context) {
-        String key = LocationIdentity.of(DefaultLocationLevel.REGION, region.getRegionCode());
-        LocationEntity cached = context.getLocationCache().get(key);
-        if (cached != null) {
-            saveLocationName(cached.getId(), region.getRegionName(), context);
-            return cached;
-        }
-        LocationEntity entity =
-                locationRepository
-                        .findByLocationCodeAndLocationLevel(
-                                region.getRegionCode(), DefaultLocationLevel.REGION.name())
-                        .orElseGet(() -> saveNew(LocationEntityFactory.of(region, parent, user)));
-        context.getLocationCache().put(key, entity);
-        saveLocationName(entity.getId(), region.getRegionName(), context);
-        return entity;
+        return findOrSave(
+                DefaultLocationLevel.REGION,
+                region.getRegionCode(),
+                region.getGeonameId(),
+                region.getRegionName(),
+                () -> LocationEntityFactory.of(region, parent),
+                context);
     }
 
     private void findOrSaveCity(
             CityTerritory city,
             LocationEntity parent,
-            UserEntity user,
             LocationProcessingContext<DefaultLocation> context) {
         if (city.getGeonameId() == null) {
-            saveNew(LocationEntityFactory.of(city, parent, user));
+            saveNew(LocationEntityFactory.of(city, parent));
             return;
         }
-        String key = LocationIdentity.of(DefaultLocationLevel.CITY, city.getGeonameId().toString());
-        LocationEntity cached = context.getLocationCache().get(key);
-        if (cached != null) {
-            saveLocationName(cached.getId(), city.getCityName(), context);
-            return;
+        findOrSave(
+                DefaultLocationLevel.CITY,
+                city.getGeonameId().toString(),
+                city.getGeonameId(),
+                city.getCityName(),
+                () -> LocationEntityFactory.of(city, parent),
+                context);
+    }
+
+    /**
+     * Resolves a location through the batch cache, then the database (by geoname ID when present,
+     * otherwise by code and level), and creates it only if neither knows it. The location name is
+     * saved in every case.
+     */
+    private LocationEntity findOrSave(
+            DefaultLocationLevel level,
+            String code,
+            Long geonameId,
+            String name,
+            Supplier<LocationEntity> newEntity,
+            LocationProcessingContext<DefaultLocation> context) {
+        String key = LocationIdentity.of(level, code);
+        LocationEntity entity = context.getLocationCache().get(key);
+        if (entity == null) {
+            entity = findExisting(level, code, geonameId).orElseGet(() -> saveNew(newEntity.get()));
+            context.getLocationCache().put(key, entity);
         }
-        LocationEntity entity =
-                locationRepository
-                        .findLocationByGeonameIdAndScope(city.getGeonameId(), Scope.GLOBAL)
-                        .orElseGet(() -> saveNew(LocationEntityFactory.of(city, parent, user)));
-        context.getLocationCache().put(key, entity);
-        saveLocationName(entity.getId(), city.getCityName(), context);
+        saveLocationName(entity.getId(), name, context);
+        return entity;
+    }
+
+    private Optional<LocationEntity> findExisting(
+            DefaultLocationLevel level, String code, Long geonameId) {
+        return geonameId != null
+                ? locationRepository.findLocationByGeonameId(geonameId)
+                : locationRepository.findByLocationCodeAndLocationLevel(code, level.name());
     }
 
     /**

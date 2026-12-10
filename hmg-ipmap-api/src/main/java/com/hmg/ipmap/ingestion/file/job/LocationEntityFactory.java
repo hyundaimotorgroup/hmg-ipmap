@@ -1,6 +1,5 @@
 package com.hmg.ipmap.ingestion.file.job;
 
-import com.hmg.ipmap.common.enums.Scope;
 import com.hmg.ipmap.ingestion.file.job.model.AbstractTerritory;
 import com.hmg.ipmap.ingestion.file.job.model.CityTerritory;
 import com.hmg.ipmap.ingestion.file.job.model.ContinentTerritory;
@@ -9,7 +8,6 @@ import com.hmg.ipmap.ingestion.file.job.model.RegionTerritory;
 import com.hmg.ipmap.location.LocationEntity;
 import com.hmg.ipmap.location.LocationServiceImpl;
 import com.hmg.ipmap.location.enums.DefaultLocationLevel;
-import com.hmg.ipmap.user.UserEntity;
 import java.util.Map;
 
 public class LocationEntityFactory {
@@ -21,17 +19,15 @@ public class LocationEntityFactory {
      * Creates an unpersisted {@link LocationEntity} for a continent.
      *
      * @param continent the source continent item
-     * @param user the user who owns the entity
      * @return a new, unpersisted continent entity
      */
-    public static LocationEntity of(ContinentTerritory continent, UserEntity user) {
+    public static LocationEntity of(ContinentTerritory continent) {
         return buildLocation(
-                null,
+                continent.getGeonameId(),
                 continent.getContinentCode(),
                 DefaultLocationLevel.CONTINENT.name(),
                 null,
-                continent,
-                user);
+                continent);
     }
 
     /**
@@ -39,18 +35,15 @@ public class LocationEntityFactory {
      *
      * @param country the source country item
      * @param parent the parent continent entity
-     * @param user the user who owns the entity
      * @return a new, unpersisted country entity
      */
-    public static LocationEntity of(
-            CountryTerritory country, LocationEntity parent, UserEntity user) {
+    public static LocationEntity of(CountryTerritory country, LocationEntity parent) {
         return buildLocation(
                 country.getGeonameId(),
                 country.getCountryIsoCode(),
                 DefaultLocationLevel.COUNTRY.name(),
                 parent,
-                country,
-                user);
+                country);
     }
 
     /**
@@ -59,13 +52,11 @@ public class LocationEntityFactory {
      *
      * @param region the source region item
      * @param parent the parent country entity
-     * @param user the user who owns the entity
      * @return a new, unpersisted region entity
      */
-    public static LocationEntity of(
-            RegionTerritory region, LocationEntity parent, UserEntity user) {
+    public static LocationEntity of(RegionTerritory region, LocationEntity parent) {
         return buildLocation(
-                region.getGeonameId(), region.getRegionCode(), "REGION", parent, region, user);
+                region.getGeonameId(), region.getRegionCode(), "REGION", parent, region);
     }
 
     /**
@@ -73,12 +64,11 @@ public class LocationEntityFactory {
      *
      * @param city the source city item
      * @param parent the deepest available parent (subdivision2, subdivision1, or country)
-     * @param user the user who owns the entity
      * @return a new, unpersisted city entity
      */
-    public static LocationEntity of(CityTerritory city, LocationEntity parent, UserEntity user) {
+    public static LocationEntity of(CityTerritory city, LocationEntity parent) {
         return buildLocation(
-                city.getGeonameId(), null, DefaultLocationLevel.CITY.name(), parent, city, user);
+                city.getGeonameId(), null, DefaultLocationLevel.CITY.name(), parent, city);
     }
 
     /**
@@ -93,15 +83,12 @@ public class LocationEntityFactory {
             String code,
             String level,
             LocationEntity parent,
-            AbstractTerritory source,
-            UserEntity user) {
+            AbstractTerritory source) {
         LocationEntity entity = new LocationEntity();
         entity.setGeonameId(geonameId);
         entity.setLocationCode(code);
         entity.setLocationLevel(level);
         entity.setParent(parent);
-        entity.setScope(Scope.GLOBAL);
-        entity.setUser(user);
         entity.setAttributes(Map.of("is_in_european_union", source.isInEuropeanUnion()));
         return entity;
     }

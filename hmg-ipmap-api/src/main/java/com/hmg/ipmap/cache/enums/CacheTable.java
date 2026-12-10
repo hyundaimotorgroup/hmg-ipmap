@@ -17,9 +17,6 @@ public enum CacheTable {
         this.tableName = tableName;
     }
 
-    private static final String USER_ID = "user_id";
-    private static final String SCOPE = "scope";
-
     public List<String> registeredColumns() {
         return switch (this) {
             case LOCATION ->
@@ -28,9 +25,7 @@ public enum CacheTable {
                             "attributes",
                             "geoname_id",
                             "location_code",
-                            USER_ID,
                             "location_level",
-                            SCOPE,
                             "parent_id");
             case LOCATION_NAME -> List.of("locale_code", "location_id", "name");
             case IP_MAPPING ->
@@ -41,11 +36,9 @@ public enum CacheTable {
                             "notation_type",
                             "registered_country_geoname_id",
                             "represented_country_geoname_id",
-                            SCOPE,
                             "updated_at",
                             "valid_period",
-                            "location_id",
-                            USER_ID);
+                            "location_id");
             case IP_ATTRIBUTE -> List.of("id", "attributes", "object_name", "ip_mapping_id");
             case IP_SPAN ->
                     List.of(
@@ -53,9 +46,7 @@ public enum CacheTable {
                             "ip_lower",
                             "ip_upper",
                             "ip_mapping_id",
-                            SCOPE,
                             "created_at",
-                            USER_ID,
                             "valid_period");
         };
     }
